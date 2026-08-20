@@ -100,7 +100,7 @@ Feature flag `METAREC_BOOK_RANKER` 只接受 `legacy|domain_v1`，默认 `legacy
 
 建议进度：S1 1–4 周系统/数据/ID，5–8 周 B0/B1，9–13 周 hybrid；S2 1–5 周 diversification/接入，6–10 周评测，11–13 周报告/demo。
 
-## 本科生可直接理解的评测接口
+## 评测接口
 
 每条 `DomainEvalCaseV1` JSONL 包含 `case_id`、匿名 `user_key`、`cutoff_time`、`query`、`fused_preferences`、冻结 `candidates`、按时间 `history`、未来 `ground_truth_item_ids`、`strict_constraints`、`slice_labels`。Cutoff 前为输入，之后 interaction 为 target；记录共同 candidate pool 是否含 target。
 

@@ -158,7 +158,7 @@ rules before scoring. Profile/history can never override them.
 Suggested schedule: S1 weeks 1–4 system/data audit, 5–8 B0/B1, 9–13 M2;
 S2 weeks 1–5 integration/constraint fixtures, 6–10 evaluation, 11–13 report.
 
-## Undergraduate-readable evaluation interface
+## Evaluation interface
 
 Each `DomainEvalCaseV1` JSONL row contains `case_id`, anonymous `user_key`,
 `cutoff_time`, `query`, `fused_preferences`, frozen `candidates`, chronological

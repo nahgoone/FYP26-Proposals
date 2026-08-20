@@ -100,7 +100,7 @@ Feature flag `METAREC_MUSIC_RANKER` 只有 `legacy` 与 `domain_v1`。缺省为 
 
 建议进度：第一学期 1–4 周理解系统/数据，5–8 周 B0/B1，9–13 周 M2 prototype；第二学期 1–5 周接入，6–10 周 locked evaluation，11–13 周报告与 demo。
 
-## 本科生可直接理解的评测接口
+## 评测接口
 
 每条 `DomainEvalCaseV1` JSONL 记录包含 `case_id`、匿名 `user_key`、`cutoff_time`、`query`、`fused_preferences`、冻结 `candidates`、按时间排列的 `history`、一个或多个未来 `ground_truth_item_ids`、`strict_constraints` 和 `slice_labels`。Evaluator 必须断言所有 history event 早于 cutoff、所有 target 晚于 cutoff。
 

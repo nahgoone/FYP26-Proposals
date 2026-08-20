@@ -157,7 +157,7 @@ Suggested schedule: Semester 1 weeks 1–4 system/dataset understanding, weeks
 5–8 B0/B1, weeks 9–13 M2 prototype; Semester 2 weeks 1–5 integration, weeks
 6–10 locked evaluation, weeks 11–13 report and demo.
 
-## Undergraduate-readable evaluation interface
+## Evaluation interface
 
 Each `DomainEvalCaseV1` JSONL row contains `case_id`, anonymous `user_key`,
 `cutoff_time`, `query`, `fused_preferences`, frozen `candidates`, chronological

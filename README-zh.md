@@ -1,4 +1,4 @@
-# MetaRec · 本科毕业设计题目（AY 2026/27）
+# MetaRec · 毕业设计题目（AY 2026/27）
 
 **简体中文** | [English](README.md)
 

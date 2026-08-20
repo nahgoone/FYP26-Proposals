@@ -100,7 +100,7 @@ Feature flag `METAREC_PRODUCT_RANKER` 只接受 `legacy|domain_v1`，默认 `leg
 
 建议进度：S1 1–4 周系统/数据审计，5–8 周 B0/B1，9–13 周 M2；S2 1–5 周接入/constraint fixtures，6–10 周评测，11–13 周报告。
 
-## 本科生可直接理解的评测接口
+## 评测接口
 
 每条 `DomainEvalCaseV1` JSONL 包含 `case_id`、匿名 `user_key`、`cutoff_time`、`query`、`fused_preferences`、冻结 `candidates`、按时间 `history`、未来 `ground_truth_item_ids`、机器可检查 `strict_constraints` 与 `slice_labels`。Candidate feature 带 provenance 和 missingness，并记录 target 是否已召回。
 

@@ -245,7 +245,7 @@ acceptance, and itinerary execution forces v2 mutation and retrieval off.
 
 All three must understand and defend the end-to-end contract.
 
-## Undergraduate-readable evaluation interface
+## Evaluation interface
 
 The evaluator consumes chronological JSONL; one row is one event:
 
