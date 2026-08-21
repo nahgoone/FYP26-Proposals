@@ -105,19 +105,43 @@ unchanged. Existing polling is the required delivery path; Server-Sent Events
 
 Permitted work is limited to a small trace module, reviewed graph-runner config
 plumbing, internal debug storage/API, Debug Arena types/components and tests.
-The current graph invocation inventory is:
+The current graph invocation inventory is below. Check the third column first —
+it decides how much plumbing each runner needs, and it is the single most common
+surprise in this project.
 
-- `langgraph_metarec/graphs/request_orchestrator.py`
-- `langgraph_metarec/graphs/routing_graph.py`
-- `langgraph_metarec/graphs/task_graph.py`
-- `langgraph_metarec/graphs/generic_graph.py`
-- `langgraph_metarec/graphs/restaurant_graph.py`
+| Runner | Who calls it | Config passed to `ainvoke` today |
+|---|---|---|
+| `graphs/request_orchestrator.py` | `service.py` | `{"configurable": {"thread_id": ...}}` — **merge**, do not replace |
+| `graphs/task_graph.py` | `service.py` | `{"configurable": {"thread_id": ...}}` — **merge**, do not replace |
+| `graphs/routing_graph.py` | inside an orchestrator node | **none** — you must add a parameter |
+| `graphs/generic_graph.py` | `service.py` | **none** — you must add a parameter |
+| `graphs/restaurant_graph.py` | `service.py` | **none** — you must add a parameter |
+
+So three of the five runners call `await graph.ainvoke(state)` with no second
+argument at all. For those, "merge the trace config" really means "thread an
+optional config parameter down from the caller and pass it," which touches
+`service.py` and `request_orchestrator.py` signatures. Plan that plumbing as
+work, not as a detail.
+
+**These are not LangGraph subgraphs.** Each of the five is a separately compiled
+graph that ordinary Python code invokes; none is registered as a node inside
+another. That means LangGraph's own subgraph machinery — `subgraphs=True` on the
+streaming APIs, dotted namespace paths — will *not* link them for you, and
+looking for it is a dead end. Parentage has to come from the callback
+`run_id`/`parent_run_id` chain plus the config you propagate yourself.
+
+The relationships also differ, and your parent/child coverage metric should say
+which is which: `routing_graph` genuinely runs *inside* an orchestrator node, so
+it has a real parent node run. `restaurant_graph` and `generic_graph` are
+launched from `service.py` under a task, so they are siblings beneath the task,
+not children of any node run. Do not manufacture a node parent for them.
 
 Every current and newly added nested `ainvoke` must go through one reviewed
 helper or pass the same trace config explicitly. The helper must merge tracing
 callbacks/metadata without overwriting checkpointer `thread_id` or other
 business config. Independently invoked child graphs receive a new
-`graph_instance_id` linked to the parent node run.
+`graph_instance_id` linked to the parent node run where one exists, and to the
+task otherwise.
 
 The team must not redesign recommendation logic, add a hosted LangSmith
 dependency, build a general distributed tracing platform, or edit itinerary
@@ -493,6 +517,34 @@ silent approximation in the core diff.
 6. **Paged API.** Return only events after the supplied sequence cursor. The UI
    may poll at the current 1.5-second cadence, back off for terminal runs, and
    fetch until `has_more=false` without reordering or duplicating events.
+
+### The existing store cannot meet invariant 5 — plan to replace it
+
+Open `DebugTraceStorage` in `internal/debug/router.py` in week 1. It keeps
+**one JSON file per run** under `MetaRec-backend/debug_traces/<run_id>.json`,
+and every write is a whole-file `json.dump`. `append_event()` and `update()` both
+do load → mutate → `save()`, and the `threading.Lock` guards only the `save()`
+half, so the read-modify-write is genuinely unprotected. It is also a
+`threading.Lock`, meaning single process only.
+
+Two consequences you should design around from the start rather than discover
+during your concurrency test:
+
+- **Cost.** A 5,000-event trace stored this way rewrites the entire file on every
+  event, which is quadratic in event count. Your own acceptance bar is 50
+  concurrent traced runs — that will not hold on whole-file rewrites. An
+  append-only event log (one row per event, keyed by `(trace_id, sequence)`)
+  is the shape you want, whether you back it with Postgres or a separate
+  append-only file per trace. Sequence allocation and append then become one
+  guarded operation instead of a read-modify-write.
+- **Durability.** `debug_traces/` is on the container filesystem, and the
+  deployment target is a Hugging Face Docker Space whose filesystem is wiped on
+  the 48-hour sleep/wake cycle and on every rebuild. `retention_days` between 1
+  and 30 is therefore not something the current storage can honour in the
+  deployed environment. Either put traces in Postgres alongside the rest of the
+  app state, or state plainly in your report that retention is local-only and
+  that the deployed Space keeps traces until its next restart. Do not claim a
+  30-day retention you cannot deliver.
 
 The official LangGraph [Event streaming documentation](https://docs.langchain.com/oss/python/langgraph/event-streaming)
 explains typed projections and nested streams; the official

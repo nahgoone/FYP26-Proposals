@@ -24,9 +24,23 @@ cluster evaluation、provenance，以及可复现的线上/离线实验。本题
 理解 Agent 基础设施和推荐系统数据质量的学生。
 
 MetaRec 已有 tool registry、restaurant planner 和 generic-domain retrieval
-graph，也已有简单的单次运行匹配/合并 heuristic。这些都是有价值的 baseline。
-本项目增加版本化 availability snapshot 和无状态、可衡量的 POI resolution
+graph。本项目增加版本化 availability snapshot 和无状态、可衡量的 POI resolution
 输出，而不是替换整条推荐 pipeline。
+
+请特别注意这里"现有 baseline"到底指什么，因为**各领域并不一样**。
+`generic_graph.py` 确实有单次运行内的合并 heuristic——`_same_recommendation`
+接 `_merge_recommendation_items` 和 `_rank_items`。请仔细读它，它比看上去更严格：
+**每一个分支都要求规范化标题相等**，URL 相同则确认为一个 match，只有
+`hotel`/`attraction` 才会退而使用 300 米坐标半径或地址匹配。但那张 graph 服务的是酒店、景点、电影、音乐、图书、商品，
+**餐厅并不走它**。餐厅路径走的是 `restaurant_graph.py`，其中完全没有去重；
+而看起来最像该干这件事的那个工具 `gmap.source_matcher` 其实是个空壳：它的
+adapter 直接返回 `{"matches": [], "status": "passthrough"}`，并且
+`restaurant_graph._allowed_tools` 明确把它从 allowlist 里剔除了。
+
+所以对你要评测的 Google Maps × Yelp 餐厅 corpus 来说，诚实的现状 baseline 就是
+**完全不合并**。这其实是好消息——B0 很干净——但这意味着你不能把提升报成"相对
+某个已有 matcher"，并且应当把 `generic_graph._same_recommendation` 当作**邻近
+领域的设计参考**，而不是你要打败的对象。
 
 ## 问题定义
 
@@ -60,14 +74,21 @@ catalogue 的 absolute recall。
 
 Availability 与 scoping 覆盖两条共享召回路径：
 
-1. **Restaurant planner 路径。** Planner 完整 `TOOLS` 集合中的每个条目——
-   当前为 Google Maps、Yelp 与 XHS——都必须在构造 LLM tool list **之前**
-   从 scoped catalog 生成。可用工具的文字说明和 SDK `tools` 参数必须来自
-   同一个 catalog。只在 LLM 选择失效工具以后才过滤 plan 并不合格，但
-   post-plan allowlist 仍作为 defense in depth 保留。
-2. **Generic active-resolve 路径。** 现有 registry 对 all specs 与 active specs
-   的解析，必须在 seed pass 或可选 gather reasoner 看到 tool names 前应用同一个
-   `HealthSnapshotV1` overlay。测试应自动枚举 registry，避免未来工具静默绕过
+1. **Restaurant planner 路径。** `agent/agent_plan.py` 目前把同样这三个工具
+   （Google Maps、Yelp、XHS）写了**两遍**：一遍是 `SYSTEM_PROMPT` 里
+   `[可用工具]` 段落的自然语言说明，另一遍是作为真实 `tools=` 参数传给 SDK 的
+   `TOOLS` 常量。两者都必须在调用**之前**由 scoped catalog 生成，而且必须来自
+   **同一个** catalog。只在 LLM 选择失效工具以后才过滤 plan 并不合格，但现有的
+   post-plan allowlist（`restaurant_graph._allowed_tools`）仍作为 defense in
+   depth 保留。
+2. **Generic active-resolve 路径。** 这条路径**不使用** SDK function calling，
+   所以不要去找什么 `tools=` 参数来过滤。工具列表是由
+   `llm_service.propose_gather_action` 依据 `_GATHER_TUNABLE_PARAMS` 表，
+   以 JSON 形式塞进 prompt 送给模型的；回复则由一句普通的
+   `action.get("tool") not in tools` 成员检查来校验。请在 seed pass 或 gather
+   reasoner 看到任何名字之前，把同一个 `HealthSnapshotV1` overlay 应用到
+   `ToolRegistry.resolve(...)`，并且让你的 invariant 测试同时断言**渲染后的
+   prompt**，而不只是 registry。测试应自动枚举 registry，避免未来工具静默绕过
    health scoping。
 
 Availability 机制可扩展到所有 domain，并盘点 registered tools 所代表的每个
@@ -91,7 +112,29 @@ P8 把它映射到既有 node/tool lifecycle event，且不得改变 policy。
 在 tool policy registry 中增加稳定 `provider_id`。共享同一 upstream account、
 quota 或 outage 的多个工具共享一个 provider ID。Health 是 immutable tool
 specification 上的 overlay；一个请求不得修改全局 `ToolSpec.status`，否则会与
-其他请求发生竞态。
+其他请求发生竞态。`ToolSpec` 是 `@dataclass(frozen=True)`，而
+`DEFAULT_TOOL_REGISTRY` 在 import 时只构建一次，所以现状里的 status 在进程启动
+那一刻就被冻结了——overlay 正是你拿到"运行期间可变"取值的方式。
+
+现有 registry 有两件事会直接影响你的 `provider_id` 划分，请在 Interim Report
+里就定下来：
+
+- **Google Maps 和 Yelp 是同一个上游账号。** 两个 adapter 都用同一个
+  `SERPAPI_KEY` 调 SerpAPI（`agent/agent_mcp/agent_google_map.py` 与
+  `agent/agent_mcp/agent_yelp.py`，差别只在 `engine=`）。按本项目自己的规则
+  ——同账号、同配额、同 outage——它们属于同一个 provider。建议把 SerpAPI
+  **账号**建模为 provider，把 **engine** 建模为其下的 service：这样 key/配额
+  故障会正确地同时打掉两边，而单个 engine 的 schema 错误则不会。小红书才是真正
+  独立的（TikHub，`TIKHUB_API_KEY`），也是你唯一真实的跨厂商对照。
+  请在 outage 评测里把话说清楚："surviving-provider results" 只对**非账号级**
+  的故障模式有意义；账号级和 engine 级 outage 要分行报告，不要平均成一个恢复
+  指标。
+- **三个餐厅工具从不上报凭据状态。** `gmap.search`、`xhs.search`、`yelp.search`
+  注册时没有带 `status=_credential_status(...)`，所以即使没有配置 API key，
+  `ToolSpec.matches(active_only=True)` 依然会把它们返回。另外 15 个工具则声明了
+  （例如 `tmdb.*` 用 `TMDB_API_ACCESS_TOKEN`）。补上这个缺口是本项目一个真实且
+  可量化的首个成果，也正是下文把"configuration evidence"单列为一类证据、而不是
+  默认它已经存在的原因。
 
 Health 综合：
 
@@ -154,12 +197,22 @@ outcome，不能表示成 transport failure。
 | `policy_version` | 控制 TTL、thresholds、hysteresis 和 unknown/degraded 行为的版本 |
 | `providers` | 当前 scope 中每个 physical provider 的有序 `ProviderHealthV1[]` |
 
-每个 `ProviderHealthV1` 包含 `provider_id`、所有受影响 `tool_names`、`state`、
-`evidence_source`（`configuration`、`active_probe`、`passive` 或 `combined`）、
-`checked_at_utc`、`expires_at_utc`、可选 probe latency、连续成功/失败次数、
-可选 `retry_after_utc`、一个安全 `reason_code`，以及
-`details_redacted=true`。其中绝不包含 credential、raw response body 或用户
+每个 `ProviderHealthV1` 包含 `provider_id`、`account_id`、所有受影响
+`tool_names`、`state`、`evidence_source`（`configuration`、`active_probe`、
+`passive` 或 `combined`）、`checked_at_utc`、`expires_at_utc`、可选 probe
+latency、连续成功/失败次数、可选 `retry_after_utc`、一个安全 `reason_code`，
+以及 `details_redacted=true`。其中绝不包含 credential、raw response body 或用户
 query。
+
+`provider_id` 和 `account_id` 是**故意分成两个字段**的，上面的 SerpAPI 情况就是
+原因。`provider_id` 标识下游消费者看到的**数据来源**（`serpapi-google-maps`、
+`serpapi-yelp`、`tikhub-xiaohongshu`）——这也是流入 `POIObservationBatchV1` 的
+那个值，因为存储侧需要知道一条记录来自哪个 engine。`account_id` 标识**凭据与
+配额边界**（一个 `serpapi` 账号覆盖两个 engine，一个 `tikhub` 账号）。
+Configuration evidence 以及 auth/配额失败挂在 `account_id` 上并向下扩散到它下面
+的每个 `provider_id`；schema 错误和单 engine 错误只挂在 `provider_id` 上。
+这个拆分要尽早做对——如果把两者压成一个字段，你要么会掩盖一次共享 outage，
+要么会造出一次假的独立恢复。
 
 ## 输出契约 B — `ScopedToolCatalogV1`
 
@@ -333,8 +386,10 @@ observation。报告与 MCP handoff 必须保留这些区别。
 4. 对所有 held-out gold cross-provider links 计算 multi-pass blocker recall，
    再使用显式 missingness features 进行 pair scoring。Threshold 只在 development
    data 上选择。
-5. 形成保守的 conflict-aware clusters 并输出可检查 provenance。比较 no merge、
-   现有 MetaRec heuristics 与 proposed method。
+5. 形成保守的 conflict-aware clusters 并输出可检查 provenance。比较三个方案：
+   no merge（如上所述，这才是餐厅域真实的 baseline）、把
+   `generic_graph._same_recommendation` 移植到餐厅记录上作为有文档的参考
+   heuristic、以及你提出的方法。
 
 XHS note-to-venue linking 和 learned Ditto pair scorer 均为彼此独立的 stretch。
 
@@ -386,7 +441,11 @@ configuration/data hashes，以及明确分开的四部分：
 3. **Scoping：** 只对有独立 label 的 decision，以 usable-visible 为 TP、
    unusable-visible 为 FP、usable-hidden 为 FN、unusable-hidden 为 TN；同时报告
    oracle/labelled coverage 以及避免的 invalid planned/dispatch calls。
-4. **Outage/recovery：** deadline completion、surviving-provider results、
+4. **Outage/recovery：** 请把 **账号级** 与 **engine 级** outage 分行报告。
+   一个过期的 `SERPAPI_KEY` 会同时拿掉 Google Maps 和 Yelp、只剩小红书，
+   所以单一平均的 "surviving-provider" 数字会悄悄夸大系统的冗余度。请说明
+   实际存在多少个独立凭据边界（现状：2 个）。指标包含 deadline completion、
+   surviving-provider results、
    state-transition time、使用的 probes/calls 与 false recovery。
 
 实体指标为 blocker recall、pairwise precision/recall/F1、B³

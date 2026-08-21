@@ -76,6 +76,8 @@ Every `RecommendationItemInternal` has exactly: `id`, `domain`, `title`,
 are null. Validated `raw` may supply TMDB ID, media type, genres, cast, director,
 vote count and provider popularity; the ranker must not invent them.
 
+`RecommendationItemInternal` is this proposal's name for a shape that already exists — do not go looking for that class. It is `RecommendationItem` in `service.py`, the internal item the graph passes around; the public, stricter one is `RecommendationItemAPI` in `main.py`, which is the same field list **minus `raw`**. The two names matter because `raw` is exactly where your provider-specific features live and exactly what must never reach the client.
+
 ### `ItemInteractionV1`
 
 | Field | Type and rule |
@@ -87,10 +89,48 @@ vote count and provider popularity; the ranker must not invent them.
 | `result_id` | result in which the item appeared |
 | `occurred_at` | server-recorded timestamp |
 
-Add item-level **Save / Not interested / Watched** controls and a repository,
-or consume an equivalent supervisor-provided seam. Do not reinterpret the
-existing result-level `/api/feedback`. Duplicate events are idempotent and an
-empty interaction list is the required cold-start case.
+**This seam already exists — you consume it, you do not build it.** MetaRec
+ships an item-level interaction store and UI (commit `f9276a9` on
+`feat/itinerary`, "item-level interaction seam"). Registered users see
+**Save / Not interested / Watched** chips under every generic result card;
+guests do not. Do not add a second control or a second table, and do not
+relabel the result-level `/api/feedback` as item feedback — it still has no
+item id.
+
+Where it lives and what you call:
+
+| Piece | Location |
+|---|---|
+| Table and migration | `item_interactions`, `alembic/versions/20260821_0007_item_interactions.py` |
+| Your read seam | `business_repositories.item_interaction_repository.list_for_user(user_id, domain="movie")` — chronological, active rows only by default; `include_revoked=True` for the full audit trail |
+| Wire projection | `business_models.to_interaction_v1(record)` gives exactly the `ItemInteractionV1` shape above plus `schema_version="item-interaction.v1"`; it carries no `user_id` and no payload, so it is safe to dump into your evaluator fixtures |
+| HTTP (UI and smoke tests) | `POST/GET /api/item-interactions`, `DELETE /api/item-interactions/{event_id}`, `GET /api/item-interactions/options?domain=movie` |
+| UI control | `MetaRec-ui/src/ui/ItemInteractionControls.tsx`, mounted from `GenericItemsSection` in `Chat.tsx` |
+| Contract tests | `tests/test_item_interactions_api.py` (unit) and `tests/test_item_interactions_pg.py` (Postgres) — read them; they are the executable spec |
+
+Semantics you must model correctly, because they are enforced in the
+database, not just documented:
+
+- `event_id` is the idempotency key. Replaying one returns the stored row.
+- `save` and `hide` are **toggles**: at most one *active* row each per
+  (user, domain, item), and they are mutually exclusive — saving un-hides,
+  hiding un-saves. Undo sets `revoked_at`; nothing is hard-deleted. A partial
+  unique index guarantees this even under concurrent taps.
+- `positive`, `negative` and `consumed` are **append-only events**. Two taps
+  on "Watched" are two rows with two timestamps. That is deliberate: your
+  ranker needs the repeat, so never collapse them when you load history.
+- `positive`/`negative` are accepted by the API but have **no chip yet**. Do
+  not assume you will see them in real data; design for the three that exist.
+- Each row keeps a bounded `payload.item` snapshot (`title`, `subtitle`,
+  `source`, `url`) and the `result_id`/`task_id` it was shown in, so you can
+  rebuild an offline dataset without re-calling providers. The provider `raw`
+  blob is never stored there.
+
+Empty history is still a required cold-start input, and the identity caveat
+stands: `item_id` is whatever `generic_graph._item()` assigned, which for
+movie is only as stable as the provider id it was derived from. Your
+identity section decides how two ids for the same thing are reconciled — the
+store does not do that for you.
 
 ## Complete runtime output contract — `RankerResultV1`
 
@@ -127,6 +167,25 @@ IDs back to original internal objects, then validate the unchanged strict
 `RecommendationItemAPI`. Scores stay in server experiment metadata/Debug
 Arena; only deterministic `why` uses a current public field.
 
+Concretely, that seam is one line in
+`langgraph_metarec/graphs/generic_graph.py`:
+
+```python
+state["items"] = _rank_items(items)[:10]
+```
+
+`_rank_items` de-duplicates via `_same_recommendation` /
+`_merge_recommendation_items` and then sorts by `_item_score`, which is the
+tuple `(rating, reviews_count, raw["popularity"], title)`. That sort **is** B0 —
+reproduce it exactly before you try to beat it. Your ranker replaces the sort,
+not the de-duplication, and the `[:10]` cut stays after you.
+
+For injection, prefer the mechanism the graph already has:
+`GenericGraphAdapters` is the dataclass through which `tool_registry` and the
+gather `reasoner` are already passed in, so adding an optional `ranker` field
+there keeps the flag-off path byte-identical and keeps your tests free of
+monkeypatching. `run_generic_domain_graph` is the entry point that builds it.
+
 Feature flag `METAREC_MOVIE_RANKER` has exactly `legacy|domain_v1`, defaults to
 `legacy`, and rejects invalid startup configuration. Legacy bypasses ranking
 and interaction access and must reproduce frozen B0 responses. Error, timeout,
@@ -147,7 +206,7 @@ before scoring; profile/history is always soft.
    only tuning and reproducible training artifacts.
 4. **D3 — Hybrid M2.** Content/collaborative fusion, cold-start fallback,
    calibrated scores/reasons and component ablations.
-5. **D4 — Integration.** Runtime contracts, item feedback seam, feature flag,
+5. **D4 — Integration.** Runtime contracts, a read adapter over the shipped item-interaction seam, feature flag,
    strict API projection, privacy separation and network-free contract tests.
 6. **D5 — Evaluation.** One-command ranking report, per-case artifacts,
    confidence intervals, error slices, latency and opt-in live smoke.

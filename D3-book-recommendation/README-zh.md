@@ -54,6 +54,8 @@
 
 每个 `RecommendationItemInternal` 必须且只能包含 `id`、`domain`、`title`、`subtitle`、`description`、`image_url`、`url`、`rating`、`reviews_count`、`source`、`tags`、`why`、`gps_coordinates`、`raw`。可选值缺失时为 null。已校验 `raw` 可包含 provider book/work/edition key、ISBN、authors、subjects、language、publisher、publication year、description。
 
+`RecommendationItemInternal` 只是本 proposal 给一个**已经存在**的形状起的名字，不要去代码里找这个类。它就是 `service.py` 里的 `RecommendationItem`，即 graph 内部传递的 item；对外那个更严格的是 `main.py` 里的 `RecommendationItemAPI`，字段完全一样**但没有 `raw`**。区分这两个名字很重要：`raw` 正是你的 provider 专有特征所在，也正是绝对不能流到客户端的东西。
+
 ### `ItemInteractionV1`
 
 | 字段 | 类型与规则 |
@@ -65,7 +67,37 @@
 | `result_id` | 展示 item 的 result |
 | `occurred_at` | 服务端记录时间 |
 
-新增 item-level **Save / Not interested / Read** 控件与 repository，或消费导师的等价 seam。不能重新解释 result-level `/api/feedback`。重复 `event_id` 幂等；空 interactions 用于 cold start。
+**这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
+（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+generic 结果卡片下看到 **Save / Not interested / Read** 三个 chip，游客看不到。
+不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
+
+它在哪、你调什么：
+
+| 部分 | 位置 |
+|---|---|
+| 表与迁移 | `item_interactions`，`alembic/versions/20260821_0007_item_interactions.py` |
+| 你的读取接缝 | `business_repositories.item_interaction_repository.list_for_user(user_id, domain="book")`——按时间排序，默认只返回生效行；`include_revoked=True` 拿完整审计轨迹 |
+| 线上投影 | `business_models.to_interaction_v1(record)` 给出的正是上表的 `ItemInteractionV1` 形状，外加 `schema_version="item-interaction.v1"`；不含 `user_id` 也不含 payload，可以直接 dump 进你的 evaluator fixture |
+| HTTP（UI 和冒烟测试用） | `POST/GET /api/item-interactions`、`DELETE /api/item-interactions/{event_id}`、`GET /api/item-interactions/options?domain=book` |
+| UI 控件 | `MetaRec-ui/src/ui/ItemInteractionControls.tsx`，由 `Chat.tsx` 里的 `GenericItemsSection` 挂载 |
+| 契约测试 | `tests/test_item_interactions_api.py`（单元）和 `tests/test_item_interactions_pg.py`（Postgres）——先读它们，它们就是可执行的规格 |
+
+以下语义你必须建模正确，因为它们是**数据库层面强制**的，不只是写在文档里：
+
+- `event_id` 是幂等键。重放同一个 id 会返回已存的那一行。
+- `save` 和 `hide` 是**开关**：每个 (user, domain, item) 各自最多一条*生效*行，而且二者互斥——
+  save 会取消 hide，hide 会取消 save。撤销是设置 `revoked_at`，不会硬删除。
+  一个 partial unique index 保证了即使并发点击也成立。
+- `positive`、`negative`、`consumed` 是**只追加的事件**。在"Read"上点两次就是两行、两个时间戳。
+  这是故意的：你的 ranker 需要重复信号，所以加载历史时绝不要把它们合并。
+- `positive`/`negative` API 接受，但**目前没有 chip**。不要假设真实数据里会看到它们；按现有的三个来设计。
+- 每一行都保留一个有界的 `payload.item` 快照（`title`、`subtitle`、`source`、`url`）以及它出现时的
+  `result_id`/`task_id`，因此你可以不重新调 provider 就重建离线数据集。provider 的 `raw` 块永远不会存进去。
+
+空 history 仍然是必须支持的 cold-start 输入；identity 的警告也依然成立：`item_id` 就是
+`generic_graph._item()` 分配的那个值，对 book 域来说它的稳定性取决于派生它的 provider id。
+两个 id 指向同一个东西时如何合并，由你的 identity 章节决定——存储层不会替你做这件事。
 
 ## 完整运行时输出契约 — `RankerResultV1`
 
@@ -87,6 +119,23 @@
 
 Ranker 插入 provider normalisation/deduplication 之后、现有 top-10/public projection 之前，只能重排/排除输入候选，并 join 回未改动 internal object。验证现有严格 `RecommendationItemAPI`；score 留在 server metadata/Debug Arena，只有确定性 `why` 进入 public response。
 
+具体来说，这条接缝就是 `langgraph_metarec/graphs/generic_graph.py` 里的一行：
+
+```python
+state["items"] = _rank_items(items)[:10]
+```
+
+`_rank_items` 先用 `_same_recommendation` / `_merge_recommendation_items` 去重，
+再按 `_item_score` 排序，而 `_item_score` 就是元组
+`(rating, reviews_count, raw["popularity"], title)`。这个排序**就是** B0——
+在想着超过它之前，先把它一模一样地复现出来。你的 ranker 替换的是排序，不是去重，
+`[:10]` 这一刀仍然排在你后面。
+
+注入方式建议直接用 graph 已有的机制：`GenericGraphAdapters` 就是目前传入
+`tool_registry` 和 gather `reasoner` 的那个 dataclass，在它上面加一个可选的
+`ranker` 字段，既能让 flag-off 路径保持逐字节一致，也能让你的测试不必 monkeypatch。
+构造它的入口是 `run_generic_domain_graph`。
+
 Feature flag `METAREC_BOOK_RANKER` 只接受 `legacy|domain_v1`，默认 `legacy`，非法启动值直接失败。Legacy 绕过 adapter 和 interaction read，并复现冻结 B0 fixture。Error、timeout、空输出、duplicate/unknown ID 回退原顺序。当前明确 author/language/year 排除或要求是 hard filter。Strict mode 下必需字段缺失时，以 `UNKNOWN_REQUIRED_FIELD` 排除，不能猜测。Profile/history 与 diversity 是 soft signal，不能恢复已排除 candidate。
 
 ## 交付物与工作量
@@ -95,7 +144,7 @@ Feature flag `METAREC_BOOK_RANKER` 只接受 `legacy|domain_v1`，默认 `legacy
 2. **D1 — Data/identity package。** 冻结有许可的 UCSD Book Graph genre subset、provider-style fixtures、data sheet、mappings 与 error sample。
 3. **D2 — Baselines。** 复现 B0，仅在 development data 实现/调优 BM25、MostPopular、ItemKNN/EASE。
 4. **D3 — M2 ranker。** Hybrid relevance、cold-book fallback、controlled diversification、校准 reasons 与 ablation。
-5. **D4 — 接入。** Contracts、item interaction seam、feature flag、strict projection、failure fallback、network-free tests。
+5. **D4 — 接入。** Contracts、对已落地 item-interaction 接缝的读取 adapter、feature flag、strict projection、failure fallback、network-free tests。
 6. **D5 — 评测。** 一条命令报告、relevance/diversity Pareto curve、逐 case 输出、user-bootstrap CI、slices、latency。
 
 建议进度：S1 1–4 周系统/数据/ID，5–8 周 B0/B1，9–13 周 hybrid；S2 1–5 周 diversification/接入，6–10 周评测，11–13 周报告/demo。

@@ -423,8 +423,18 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
 ## 接入顺序
 
 1. 冻结源代码 commit，把 `podcast` 加入可执行领域枚举、双语 routing alias 和
-   domain-lock selector，但绝不加入 itinerary enum。
-2. 添加四个偏好字段，并验证“当前请求 > profile”的优先级。
+   domain-lock selector，但绝不加入 itinerary enum。你要扩展的双语 alias 就是
+   `langgraph_metarec/nodes/domain.py` 里的 `DOMAIN_KEYWORDS`，目前正好七个领域
+   （`restaurant`、`hotel`、`attraction`、`music`、`movie`、`book`、`product`），
+   每个都有一份英文和一份中文关键词表。加之前先搞清匹配规则：英文条目按完整
+   词/短语匹配，中文条目按子串匹配——像 `播` 这样随手加的关键词会在无关 query 上
+   误命中。
+2. 在 `preference_specs.py` 里添加四个偏好字段，并验证"当前请求 > profile"的
+   优先级。UI 的分领域偏好表单就是由那里的 `supported_domains()` 和
+   `build_domain_form()` 生成的，所以一个能被路由到、却没进这张表的新领域，会
+   得到一个没有表单的确认步骤。字段类型只能取现有的 `FIELD_TYPES` 集合
+   （`select`、`multiselect`、`text`、`range`、`date`、`time`、`number`），
+   v1 不要引入新的控件类型。
 3. 为每个 live-ready dotted ToolSpec 注册不可变 provider ID、P4 health/probe policy
    和严格的 planner-visible `{query,max_results,...}` schema；增加 generic 专用
    parameter bridge 与 server-side `max_results -> limit` 映射。两个 fixture adapter
@@ -432,7 +442,7 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
 4. 构造任何 generic-reasoner/LLM 工具文字或 SDK definition 前，先解析一个 P4
    `HealthSnapshotV1`/`ScopedToolCatalogV1`；只有 catalog membership 成功后，才由
    服务端注入 provider ID 与 deadline。
-5. 在现有 generic 候选召回后，以 `PODCAST_DOMAIN_ENABLED` 控制规范化、链接和排序。
+5. 在现有 generic 候选召回后，以 `METAREC_PODCAST_DOMAIN` 控制规范化、链接和排序。
 6. 映射到现有 service 和通用卡片；重新生成/检查前后端类型，不向公开响应塞入 raw。
 7. 开启前先通过七个原领域的 feature-off regression 以及 route/itinerary 不变量测试。
 

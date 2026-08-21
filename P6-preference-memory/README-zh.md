@@ -34,7 +34,24 @@ MetaRec 已经保存跨会话用户画像，并在部分推荐链路中使用。
 
 ## 必须复现的系统 baseline
 
-首先追踪从 conversation storage 到 structured preferences、`metadata.profile_memory`、`taste_persona`、推荐上下文融合以及两个目标 graph 的链路。在完全相同的冻结请求上复现：
+首先追踪从 conversation storage 到 structured preferences、`metadata.profile_memory`、`taste_persona`、推荐上下文融合以及两个目标 graph 的链路。你要复现的旧版行为几乎都集中在一个文件 `profile_model.py` 里，从它入手：
+
+| 旧版步骤 | 函数 |
+|---|---|
+| 把已确认的偏好转成 memory entry | `profile_memory_entries_from_preferences(...)`——注意它默认 `source="confirmed_recommendation"` |
+| 在上限内把新 entry 合并进已存的 | `merge_profile_memory_entries(...)`、`PROFILE_MEMORY_MAX_ENTRIES` |
+| 把 entry 压缩成 persona 句子 | `summarize_profile_memory(...)`、`TASTE_PERSONA_MAX_WORDS` |
+| 读回 persona | `taste_persona_of(...)` |
+| 在 profile 边界提交两者 | `apply_profile_memory_from_preferences(...)`，由 `main.py` 调用 |
+| 渲染推荐器真正看到的 block | `build_recommender_profile_block(profile, domain)` |
+
+注入 prompt 的位置在 `llm_service.get_system_prompt`：`taste_persona` 会和
+demographics、constraints、domain preferences 一起被拼进一个 `profile_context`
+字符串。设计 `rendered_memory_block` 之前先把那段字符串读一遍——B1 本质上是
+**prompt 里的一段散文**，这正是你的 v2 arm 必须同时给出类型化 `preference_patch`
+的原因，也是为什么公平对比不能只是 diff 两坨文本。
+
+在完全相同的冻结请求上复现：
 
 | 编号 | 系统 |
 |---|---|

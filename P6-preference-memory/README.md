@@ -64,7 +64,26 @@ not satisfy this proposal.
 
 First trace the path from conversation storage to structured preferences,
 `metadata.profile_memory`, `taste_persona`, recommendation-context fusion and
-the two target graphs. Reproduce three systems on identical frozen requests:
+the two target graphs. Almost all of the legacy behaviour you have to reproduce
+lives in one file, `profile_model.py`, so start there:
+
+| Legacy step | Function |
+|---|---|
+| Turn confirmed preferences into memory entries | `profile_memory_entries_from_preferences(...)` — note its default `source="confirmed_recommendation"` |
+| Merge new entries into stored ones under a cap | `merge_profile_memory_entries(...)`, `PROFILE_MEMORY_MAX_ENTRIES` |
+| Compress entries into the persona sentence | `summarize_profile_memory(...)`, `TASTE_PERSONA_MAX_WORDS` |
+| Read the persona back out | `taste_persona_of(...)` |
+| Commit both at the profile boundary | `apply_profile_memory_from_preferences(...)`, called from `main.py` |
+| Render the block the recommender actually sees | `build_recommender_profile_block(profile, domain)` |
+
+The injection point into the prompt is in `llm_service.get_system_prompt`, where
+`taste_persona` is interpolated into a `profile_context` string alongside
+demographics, constraints and domain preferences. Read that string before you
+design `rendered_memory_block` — B1 is *prose in a prompt*, which is exactly why
+your v2 arm has to offer a typed `preference_patch` as well, and why a fair
+comparison cannot simply diff two text blobs.
+
+Reproduce three systems on identical frozen requests:
 
 | ID | System |
 |---|---|

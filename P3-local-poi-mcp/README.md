@@ -454,7 +454,14 @@ understanding, contracts, baseline evidence and experiment plan are complete.
   with two annotators sharing a stratified subset. Split by canonical POI and
   geographic area; do not split derived pairs at random.
 - Compare exact-native-ID, normalized-name+distance, the current within-run
-  heuristic, and the proposed staged resolver. Report candidate recall,
+  heuristic, and the proposed staged resolver. Two things to know before you
+  wire that third arm up: the "current within-run heuristic" is
+  `generic_graph._same_recommendation` + `_merge_recommendation_items`, and it
+  exists for **hotel and attraction only** — the restaurant path
+  (`restaurant_graph.py`) has no de-duplication at all, and `gmap.source_matcher`
+  is a `passthrough` stub that is filtered out of the allowlist. So for
+  restaurant, run that arm as a *ported* heuristic and label it as such; for
+  hotel and attraction it is the genuine incumbent. Report candidate recall,
   pairwise precision/recall/F1 and B³ cluster scores. Over-merges are reported
   separately and cost more than abstentions.
 - Construct 50-80 frozen local-search queries over a permitted snapshot. Pool

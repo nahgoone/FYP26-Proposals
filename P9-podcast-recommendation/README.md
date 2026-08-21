@@ -468,7 +468,20 @@ recommendation reason.
 
 1. Freeze a source commit and add `podcast` to the executable-domain enum,
    bilingual routing aliases and domain-lock selector, but not itinerary enums.
-2. Add the four preference fields and verify request > profile precedence.
+   The bilingual aliases you need to extend are `DOMAIN_KEYWORDS` in
+   `langgraph_metarec/nodes/domain.py`, which today holds exactly seven domains
+   (`restaurant`, `hotel`, `attraction`, `music`, `movie`, `book`, `product`),
+   each with an English and a Chinese keyword list. Note the matching rule
+   before you add yours: English entries match as whole words/phrases, Chinese
+   entries match as substrings — a careless keyword like `播` will fire on
+   unrelated queries.
+2. Add the four preference fields in `preference_specs.py` and verify
+   request > profile precedence. `supported_domains()` and `build_domain_form()`
+   there are what the UI's per-domain preference form is generated from, so a
+   new domain that is routable but absent from this table produces a form-less
+   confirmation step. Field types are limited to the existing `FIELD_TYPES`
+   set (`select`, `multiselect`, `text`, `range`, `date`, `time`, `number`);
+   do not introduce a new widget kind for v1.
 3. Register each live-ready dotted ToolSpec with its immutable provider ID, P4
    health/probe policy and strict planner-visible `{query,max_results,...}`
    schema. Add the dedicated generic parameter bridge and server-side
@@ -478,7 +491,7 @@ recommendation reason.
 4. Resolve one P4 `HealthSnapshotV1`/`ScopedToolCatalogV1` before constructing
    any generic-reasoner/LLM tool text or SDK definitions. Inject provider ID and
    deadline server-side only after catalog membership succeeds.
-5. Normalize, link and rank candidates behind `PODCAST_DOMAIN_ENABLED` after
+5. Normalize, link and rank candidates behind `METAREC_PODCAST_DOMAIN` after
    the existing generic candidate-gather stage.
 6. Map into the current service and generic card; regenerate/check backend and
    frontend types rather than widening the public response with raw data.

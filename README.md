@@ -90,6 +90,70 @@ be developed and assessed independently.
   before top-k selection. With the flag off, the current generic output is the
   baseline and remains unchanged.
 
+## Start here: where these seams actually are
+
+You do **not** have to reverse-engineer the whole backend before you can start.
+Every seam named in the proposals is listed below with the file and symbol that
+owns it. Paths are relative to `MetaRec-backend/` unless stated otherwise. Pin
+your commit first, then confirm each row yourself — line numbers move, symbol
+names rarely do, and confirming them *is* part of the Interim Report.
+
+| What you are looking for | Where it lives |
+|---|---|
+| Every LLM call the product makes | 16 call expressions total: `llm_service.py` (11, across 9 functions), `internal/debug/router.py` (2), `main.py` `_debug_sdk_chat` (1), `agent/agent_plan.py` (1), `agent/agent_summary.py` (1). Counting these yourself is the first thing to do. |
+| Provider clients | `client.py` — `create_sync_client`, `create_async_client`, `create_agent_sync_client`, `create_sync_azure_client` |
+| Parameter-compatibility retries and tool-name sanitisation | `llm_compat.py` — `create_chat_completion`, `create_chat_completion_async` |
+| Token/cost ledger | `llm_usage.py` — `record_response_usage`; scope opened by `service.py` `_usage_scope` |
+| Rolling conversation summary | `conversation_context.py` — `compute_summary_update` returns `SummaryUpdate`; consumed by `service.py` `_apply_conversation_summary` → `llm_service.summarize_conversation` |
+| Confirmation message + quick actions | `llm_service.generate_confirmation_payload`, called from `service.py` |
+| Tool catalogue | `langgraph_metarec/tool_registry.py` — `ToolSpec`, `ToolRegistry.resolve/dispatch`, `build_default_tool_registry()` (18 tools) |
+| Restaurant tool planning | `agent/agent_plan.py` (`SYSTEM_PROMPT` + `TOOLS`), invoked from `graphs/restaurant_graph.py`; post-plan allowlist is `_allowed_tools` |
+| Generic candidate gathering | `graphs/generic_graph.py` — `build_generic_domain_graph`, `run_generic_domain_graph`, adapters in `GenericGraphAdapters` |
+| Provider record → internal item | `graphs/generic_graph.py` — `normalize_tool_items`, `_item` |
+| Dedup / merge / rank (the D1–D4 seam) | `graphs/generic_graph.py` — `_same_recommendation`, `_merge_recommendation_items`, `_rank_items`; applied as `state["items"] = _rank_items(items)[:10]` |
+| Tool call parameters | `graphs/generic_graph.py` — `_parameters_for_tool` |
+| Graph entry points | `graphs/request_orchestrator.py`, `routing_graph.py`, `task_graph.py`, `generic_graph.py`, `restaurant_graph.py` — all run via `await graph.ainvoke(...)` |
+| Debug Arena | backend `internal/debug/router.py`; frontend `MetaRec-ui/src/ui/DebugArena.tsx` |
+| Profile and legacy memory | `profile_model.py` — `normalize_profile`, `taste_persona_of`, `profile_memory_entries_from_preferences`, `merge_profile_memory_entries`, `summarize_profile_memory`, `apply_profile_memory_from_preferences`, `build_recommender_profile_block` |
+| Per-domain preference forms | `preference_specs.py` — `supported_domains()`, `build_domain_form()` |
+| Domain detection keywords | `langgraph_metarec/nodes/domain.py` — `DOMAIN_KEYWORDS` (7 domains) |
+| Public response models | `main.py` — `RecommendationItemAPI`, `RestaurantAPI` (both `extra="forbid"`); internal shapes are `service.py` `RecommendationItem` and `Restaurant` |
+| Result feedback (no item id) | `internal/feedback/router.py` — `FeedbackCreateAPI` |
+| **Item-level interactions (the D1–D4 history seam)** | `internal/item_interactions/router.py`; store `business_repositories.PostgresItemInteractionRepository` (`list_for_user` is your read path); projection `business_models.to_interaction_v1`; UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`; tests `tests/test_item_interactions_*.py` |
+
+### Five facts about the current system that surprise people
+
+Read these before you design anything; each one has already caught someone out.
+
+1. **Native tool calling happens in exactly one place.** Only the restaurant
+   planner (`agent/agent_plan.py`) passes a real `tools=` argument to the
+   Chat Completions API. The generic path does *not*: `propose_gather_action`
+   serialises the available tool names into the prompt as JSON and then checks
+   the model's answer against a Python list. Any design that assumes
+   function-calling everywhere needs a second shape for the prompt-embedded
+   path.
+2. **Google Maps and Yelp are the same upstream account.** Both go through
+   SerpAPI using one `SERPAPI_KEY` (`agent/agent_mcp/agent_google_map.py`,
+   `agent/agent_mcp/agent_yelp.py`). They are separate *engines*, not separate
+   vendors, and one quota or outage takes out both. Xiaohongshu is genuinely
+   separate (TikHub).
+3. **`gmap.source_matcher` does nothing.** Its adapter returns
+   `{"matches": [], "status": "passthrough"}` and `restaurant_graph._allowed_tools`
+   explicitly filters it out. There is **no** restaurant de-duplication today.
+   The real merge logic (`_same_recommendation`, `_merge_recommendation_items`)
+   lives in `generic_graph.py` and therefore only ever runs for hotel,
+   attraction, movie, music, book and product.
+4. **The three restaurant tools never report missing credentials.**
+   `gmap.search`, `xhs.search` and `yelp.search` are registered without
+   `status=_credential_status(...)`, so they stay `"active"` even with no API
+   key. The other 15 tools do declare it. Also, `DEFAULT_TOOL_REGISTRY` is built
+   once at import, so credential state is frozen at process start and `ToolSpec`
+   is `frozen=True`.
+5. **The SDK already retries behind your back.** `client.py` sets
+   `max_retries` from `LLM_SDK_MAX_RETRIES`, default **2**. One logical call can
+   therefore be up to three billed HTTP attempts, and `record_response_usage`
+   only ever sees the last one.
+
 ## Existing-domain baseline decision
 
 The current music, movie, book and product implementations are retained as the
@@ -99,10 +163,52 @@ plumbing instead of studying recommendation. A new ranker is merged only behind
 a domain feature flag; duplicated legacy ranking code may be removed after the
 locked comparison and acceptance review.
 
-The current result-level thumbs feedback does not contain an item ID and must
-not be presented as user-item collaborative data. Each domain proposal therefore
-defines `ItemInteractionV1`; until that seam supplies valid events, the core
-evaluation uses public/frozen data plus query/profile content fallback.
+The result-level thumbs feedback does not contain an item ID and must not be
+presented as user-item collaborative data. The item-level signal the rankers
+need is a **shared seam that already ships in MetaRec** (commit `f9276a9`,
+`/api/item-interactions`, table `item_interactions`): one store, one UI control,
+one `ItemInteractionV1` projection, consumed identically by D1–D4. Students
+read it through `item_interaction_repository.list_for_user(...)`; they do not
+build a per-domain copy. The store starts empty on day one, so until real
+events accumulate the core evaluation still stands on public/frozen data plus
+query/profile content fallback — the seam is for the live integration and for
+the honest "with real history" slice, not a substitute for a public dataset.
+
+## What you need from the supervisor, and when to ask
+
+Most of these projects are self-contained, but a few genuinely cannot start
+without something only the supervisor can hand over. Ask early — in Semester 1
+week 1–2, not the week you need it — and record the answer in your Interim
+Report. If a request is still pending, say so and keep working on the
+fixture-backed path; every proposal is designed so that nothing is blocked
+waiting on a credential.
+
+| Project | What only the supervisor can provide | Ask by |
+|---|---|---|
+| P1 | Credentials and a written price table for at least two approved live LLM sources, plus a spending cap. Approval of which call sites may take a cheap route, and the frozen non-inferiority margin. | S1 w2 |
+| P3 | Confirmation of the retention/licence position for cached provider fields, since that decides your whole retention matrix. Approval before any local facade is enabled for itinerary requests (v1 answer: no). | S1 w3 |
+| P4 | SerpAPI and TikHub credentials with an explicit call/cost budget for live capture. Sign-off on the pooled-judging plan before you open the locked set. | S1 w2 |
+| P6 | Ethics determination if you want anything other than synthetic personas. Retention plan for any participant data. Frozen minimum effect before the locked test. | S1 w3 |
+| P8 | Confirmation of which redaction policy is acceptable for stored debug events, and administrator access to the Debug Arena. | S1 w4 |
+| P9 | Approval of each podcast provider's terms before you enable it live; a fixture-only adapter needs nothing. | S1 w4 |
+| D1–D4 | Nothing blocking: the item-level interaction seam is already merged (`f9276a9`). Ask only if you believe `ItemInteractionV1` needs a field you cannot derive from `payload.item`, `result_id` or `task_id` — and expect "no" unless all four domains need it. | — |
+
+Two things the supervisor is **not** going to do for you, so plan around them:
+
+- **Nobody will hand you a clean item-level interaction dataset.** The seam
+  exists (`/api/item-interactions`) but its table is empty until real users
+  tap Save / Not interested / Played — and the existing `/api/feedback` cannot
+  fill the gap: look at `FeedbackCreateAPI` and you will see `result_id`,
+  `task_id`, `branch_id`, `conversation_id`, `message_id` and no item ID
+  anywhere. Any claim that MetaRec already has user–item collaborative data is
+  wrong. Your locked evaluation stands on public data; live history is a
+  separately reported slice, never the primary evidence.
+- **The itinerary path is off limits and will stay off limits.** It is the
+  supervisor's active research. You may read it, observe it through an approved
+  seam, and prove you did not regress it. You may not edit the solver
+  objectives, the retrieval loop, ETA/sanity logic or the itinerary task
+  pipeline. Design your feature flag so that "itinerary request" is a
+  first-class off switch from day one rather than something you retrofit.
 
 ## Interim Report rule for every proposal
 

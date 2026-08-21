@@ -28,10 +28,28 @@ students who want to understand both agent infrastructure and the data-quality
 work that makes a recommender trustworthy.
 
 MetaRec already has a tool registry, a restaurant planner and a generic-domain
-retrieval graph. It also has simple within-run matching/merge heuristics. These
-are useful baselines. The project adds a versioned availability snapshot and a
+retrieval graph. The project adds a versioned availability snapshot and a
 stateless, measurable POI-resolution output rather than replacing the whole
 recommendation pipeline.
+
+Be careful about what "existing baseline" means here, because it is not the
+same in every domain. `generic_graph.py` really does have within-run merge
+heuristics — `_same_recommendation` feeding `_merge_recommendation_items` and
+`_rank_items`. Read it closely, because it is stricter than it looks: a
+normalised title match is required in *every* branch, an equal URL then confirms
+a match, and only for `hotel`/`attraction` does it fall back to a 300 m
+coordinate radius or an address match. But that graph serves hotel, attraction, movie, music, book and
+product. **Restaurant does not go through it.** The restaurant path runs through
+`restaurant_graph.py`, which contains no de-duplication at all, and the one tool
+that looks like it should do the job, `gmap.source_matcher`, is a stub: its
+adapter returns `{"matches": [], "status": "passthrough"}` and
+`restaurant_graph._allowed_tools` explicitly removes it from the allowlist.
+
+So for your assessed Google Maps × Yelp restaurant corpus the honest current
+baseline is **no merge at all**. That is good news — a clean B0 — but it means
+you must not report your improvement against an imagined existing matcher, and
+you should read `generic_graph._same_recommendation` as a *design reference from
+a neighbouring domain*, not as the thing you are beating.
 
 ## Problem statement
 
@@ -72,16 +90,24 @@ By the viva, both students should be able to:
 
 Availability and scoping cover both shared retrieval routes:
 
-1. **Restaurant planner path.** Every entry in the planner's complete `TOOLS`
-   collection, currently Google Maps, Yelp and XHS, must be generated from the
-   scoped catalog **before** constructing the LLM tool list. The textual list of
-   available tools and the SDK `tools` argument must come from the same catalog.
-   Filtering a plan only after the LLM has selected a dead tool is insufficient,
-   though the post-plan allowlist remains as defense in depth.
-2. **Generic active-resolve path.** The existing registry resolution of all
-   specs and active specs must apply the same `HealthSnapshotV1` overlay before
-   the seed pass or optional gather reasoner sees tool names. Tests enumerate
-   the registry so future tools cannot silently bypass health scoping.
+1. **Restaurant planner path.** `agent/agent_plan.py` currently states the same
+   three tools — Google Maps, Yelp and XHS — twice: once as prose in
+   `SYSTEM_PROMPT`'s `[可用工具]` block, and once as the `TOOLS` constant passed
+   to the SDK as a real `tools=` argument. Both must be generated from the scoped
+   catalog **before** the call, and from the *same* catalog. Filtering a plan
+   only after the LLM has selected a dead tool is insufficient, though the
+   existing post-plan allowlist (`restaurant_graph._allowed_tools`) stays as
+   defense in depth.
+2. **Generic active-resolve path.** This path does **not** use SDK function
+   calling, so do not go looking for a `tools=` argument to filter. The tool list
+   reaches the model as JSON inside the prompt built by
+   `llm_service.propose_gather_action`, from a `_GATHER_TUNABLE_PARAMS` table,
+   and the reply is validated with a plain `action.get("tool") not in tools`
+   membership check. Apply the same `HealthSnapshotV1` overlay to
+   `ToolRegistry.resolve(...)` before the seed pass or the gather reasoner sees
+   any name, and write your invariant test against the rendered prompt as well as
+   the registry. Tests enumerate the registry so future tools cannot silently
+   bypass health scoping.
 
 The availability mechanism is domain-extensible and inventories every physical
 provider represented by registered tools. The assessed live retrieval and
@@ -106,7 +132,33 @@ to existing node/tool lifecycle events and cannot change the policy.
 Add a stable `provider_id` to the tool policy registry. Multiple tools that
 share an upstream account, quota or outage share one provider ID. Health is an
 overlay on the immutable tool specification; a request must not mutate a global
-`ToolSpec.status` and thereby race with another request.
+`ToolSpec.status` and thereby race with another request. `ToolSpec` is a
+`@dataclass(frozen=True)` and `DEFAULT_TOOL_REGISTRY` is built exactly once at
+import time, so today's status is frozen at process start — the overlay is how
+you get a value that can change while the server runs.
+
+Two things about the current registry will shape your `provider_id` map, and you
+should settle both in the Interim Report:
+
+- **Google Maps and Yelp are one upstream account.** Both adapters call SerpAPI
+  with the same `SERPAPI_KEY` (`agent/agent_mcp/agent_google_map.py` and
+  `agent/agent_mcp/agent_yelp.py`, differing only in `engine=`). By this
+  project's own rule — same account, same quota, same outage — they share one
+  provider. Model the SerpAPI *account* as the provider and the *engine* as a
+  service beneath it, so a key/quota failure correctly takes both down while a
+  single-engine schema failure does not. Xiaohongshu is genuinely independent
+  (TikHub, `TIKHUB_API_KEY`), so it is your one real cross-vendor contrast.
+  Say this plainly in your outage evaluation: "surviving-provider results" is
+  only meaningful for failure modes that are *not* account-level, and you should
+  report account-level and engine-level outages as separate rows rather than
+  averaging them into one recovery number.
+- **The three restaurant tools never declare credential state.**
+  `gmap.search`, `xhs.search` and `yelp.search` are registered without
+  `status=_credential_status(...)`, so `ToolSpec.matches(active_only=True)` keeps
+  returning them even with no API key configured. The other 15 tools do declare
+  it (for example `tmdb.*` with `TMDB_API_ACCESS_TOKEN`). Closing that gap is a
+  real, measurable first win for this project, and it is also why "configuration
+  evidence" is listed below as its own evidence class rather than assumed.
 
 Health combines:
 
@@ -171,12 +223,24 @@ valid provider outcome; it is not represented as a transport failure.
 | `policy_version` | Version controlling TTL, thresholds, hysteresis and unknown/degraded behavior |
 | `providers` | Ordered `ProviderHealthV1[]` for every physical provider in scope |
 
-Each `ProviderHealthV1` contains `provider_id`, all affected `tool_names`,
-`state`, `evidence_source` (`configuration`, `active_probe`, `passive`, or
-`combined`), `checked_at_utc`, `expires_at_utc`, optional probe latency,
-consecutive success/failure counts, optional `retry_after_utc`, one safe
-`reason_code`, and `details_redacted=true`. It never contains a credential,
+Each `ProviderHealthV1` contains `provider_id`, `account_id`, all affected
+`tool_names`, `state`, `evidence_source` (`configuration`, `active_probe`,
+`passive`, or `combined`), `checked_at_utc`, `expires_at_utc`, optional probe
+latency, consecutive success/failure counts, optional `retry_after_utc`, one
+safe `reason_code`, and `details_redacted=true`. It never contains a credential,
 raw response body or user query.
+
+`provider_id` and `account_id` are deliberately two fields, and the SerpAPI case
+above is why. `provider_id` names the **data source** as a downstream consumer
+sees it (`serpapi-google-maps`, `serpapi-yelp`, `tikhub-xiaohongshu`) — that is
+the value that flows into `POIObservationBatchV1`, because the store needs to
+know which engine produced a record. `account_id` names the **credential and
+quota boundary** (one `serpapi` account covering both engines, one `tikhub`
+account). Configuration evidence and auth/quota failures attach to `account_id`
+and fan out to every `provider_id` beneath it; schema and per-engine errors
+attach to `provider_id` alone. Get this split right early — if you collapse them
+into one field you will either hide a shared outage or invent a fake independent
+recovery.
 
 ## Output contract B — `ScopedToolCatalogV1`
 
@@ -360,7 +424,9 @@ reports and at the MCP handoff.
    link, then score pairs with explicit missingness features. Tune thresholds on
    development data only.
 5. Form conservative conflict-aware clusters and emit inspectable provenance.
-   Compare no merge, existing MetaRec heuristics and the proposed method.
+   Compare no merge (the genuine restaurant baseline, see above), a port of
+   `generic_graph._same_recommendation` applied to restaurant records as a
+   documented reference heuristic, and the proposed method.
 
 XHS note-to-venue linking and a learned Ditto pair scorer remain independent
 stretch tasks.
@@ -417,7 +483,12 @@ intervals, configuration/data hashes and four clearly separated sections:
    unusable-visible is FP, usable-hidden is FN and unusable-hidden is TN;
    additionally report oracle/labeled coverage and invalid planned/dispatch calls avoided.
 4. **Outage/recovery:** deadline completion, surviving-provider results,
-   state-transition time, probes/calls used and false recovery.
+   state-transition time, probes/calls used and false recovery. Report
+   **account-level** and **engine-level** outages as separate rows. An expired
+   `SERPAPI_KEY` removes Google Maps and Yelp together and leaves only
+   Xiaohongshu, so a single averaged "surviving-provider" number would quietly
+   overstate how much redundancy the system has. Say how many independent
+   credential boundaries actually exist (today: two).
 
 Entity metrics are blocker recall, pairwise precision/recall/F1, B³
 precision/recall/F1, over/under-merge rate and top-10 duplicate rate. Confidence

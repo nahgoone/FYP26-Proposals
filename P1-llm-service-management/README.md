@@ -77,22 +77,40 @@ production call site is inventoried. Structured validation and accounting may
 serve all inventoried sites, but cost routing is enabled only for these two
 initial low-risk tags:
 
-- `conversation.summary`, only when trusted structured metadata states
-  `contains_itinerary_state=false`; and
-- `confirmation.payload`, only when
-  `contains_itinerary_state=false` and `request_mode=standalone_item`.
+- `conversation.summary` (today: `llm_service.summarize_conversation`), only
+  when trusted structured metadata states `contains_itinerary_state=false`; and
+- `confirmation.payload` (today: `llm_service.generate_confirmation_payload`),
+  only when `contains_itinerary_state=false` and `request_mode=single_domain`.
 
-These fields do not exist at both current call sites today, so P1 must implement
-their authoritative producers rather than rely on prompt inspection.
-`summary_safety_context.v1` derives `contains_itinerary_state` and
-`request_mode` only from typed task/conversation-node execution metadata; any
-missing or unclassified relevant node yields `unknown` and the baseline route.
-`confirmation_context.v1` reads the typed routing/task mode already held by the
-request orchestration path. Each producer emits `producer_id`,
-`context_version` and `produced_at_utc`; the manager accepts only registered,
-fresh versions. Eligible standalone and ineligible/unknown fixtures for both
-producers are mandatory. Thus `conversation.summary` has a real enrolment path
-without asking the LLM layer to infer safety from conversation text.
+`request_mode` reuses the routing vocabulary that already exists in
+`routing_graph.py`: `single_domain`, `multi_domain`, `itinerary` and
+`domain_error`. Do not invent a new name for it. Only `single_domain` is
+cheap-route eligible in v1; every other value, and any absent value, takes the
+baseline route.
+
+Neither field exists at either call site today, so you have to build their
+authoritative producers rather than inspect the prompt. Look at the two
+signatures first and you will see why:
+`summarize_conversation(client, prior_summary, new_turns, model)` receives two
+plain strings, and `generate_confirmation_payload(...)` receives `domain` but
+no routing mode. The typed evidence you need lives one level up:
+
+- `summary_safety_context.v1` — the persisted messages that
+  `conversation_context.compute_summary_update` folds into `new_turns_text`
+  still carry `metadata`, and an itinerary turn is marked there with
+  `metadata["domain"] == "itinerary"`, `metadata["graph"] == "itinerary_graph"`
+  and a `metadata["itinerary"]` block (written in `service.py`). Derive the flag
+  from those typed markers *before* the text is flattened — the cleanest place
+  is to return it alongside the existing `SummaryUpdate` dataclass. Any relevant
+  message you cannot classify yields `unknown` and the baseline route.
+- `confirmation_context.v1` — reads the `active_route["mode"]` value the request
+  orchestration path already holds.
+
+Each producer emits `producer_id`, `context_version` and `produced_at_utc`; the
+manager accepts only registered, fresh versions. Eligible single-domain and
+ineligible/unknown fixtures for both producers are mandatory. That gives
+`conversation.summary` a real enrolment path without asking the LLM layer to
+infer safety from conversation text.
 
 Missing, stale or contradictory safety context fails closed to the current
 baseline model. Itinerary extraction/repair, tool planning, gather actions,
@@ -109,6 +127,33 @@ choice validation and the post-response dispatch guard; dispatch also checks
 the parent P4 catalog. P1 can therefore only shrink the eligible set and can
 never add back a tool P4 excluded. P8 may observe bounded metadata described by
 its trace adapter; it does not choose providers, retry or charge usage.
+
+### Two tool shapes, not one — check this before you design the projection
+
+MetaRec does not use OpenAI function calling everywhere, and this trips people
+up. There are exactly two shapes today, and `LLMToolProjectionV1` has to render
+into both:
+
+| Shape | Where | How the tool list reaches the model | How the answer is checked |
+|---|---|---|---|
+| **Native `tools=`** | `agent/agent_plan.py` (`TOOLS`), called synchronously from `graphs/restaurant_graph.py` | Real `tools=[...]` argument on the Chat Completions call | `llm_compat._restore_tool_names` un-sanitises the dotted names, then `restaurant_graph._allowed_tools` re-filters the plan |
+| **Prompt-embedded** | `llm_service.propose_gather_action`, called from `service.py` for every generic domain | Tool names and their tunable parameters are `json.dumps`-ed into the user message | `if action.get("tool") not in tools: return None` — a plain Python membership test |
+
+Consequences you should design for rather than discover late:
+
+- The dotted-name sanitisation in `llm_compat._sanitize_tool_names` only fires
+  when `request["tools"]` is a list, so on the generic path it never runs at all.
+  A projection that only handles the SDK shape silently does nothing for six of
+  the seven domains.
+- `_GATHER_TUNABLE_PARAMS` in `llm_service.py` is a second hardcoded description
+  of the tool surface, parallel to `tool_registry.ToolSpec.input_schema` and to
+  `agent_plan.SYSTEM_PROMPT`'s `[可用工具]` block. Three copies of the same facts
+  is exactly the drift P4's single catalog is meant to remove; say in your
+  Interim Report which of them your projection becomes the source for.
+- "Tool visibility" on the generic path therefore means *which names appear in
+  the prompt JSON and in that membership list*, not which appear in an SDK
+  argument. Your invariant tests must assert against the rendered prompt too,
+  not only the SDK kwargs.
 
 ## Provider capability registry
 
@@ -159,7 +204,7 @@ leak into this contract.
 | `pricing_snapshot_id` | yes | Manager-level snapshot that covers every allowed provider/model route for this request |
 | `tools` | no | The complete P4 `ScopedToolCatalogV1` with `catalog_id`, `health_snapshot_id`, `tools[]` and `excluded[]`; absence means no tools |
 | `tool_choice` | no | `none`, `auto`, or one original tool name already present in `tools.tools` |
-| `policy_context` | yes | Allowlisted typed facts `{contains_itinerary_state, request_mode, safety_class, producer_id, context_version, produced_at_utc}` from a registered call-site producer; never derived from prompt text or model output |
+| `policy_context` | yes | Allowlisted typed facts `{contains_itinerary_state, request_mode, safety_class, producer_id, context_version, produced_at_utc}` from a registered call-site producer; `request_mode` uses the existing `single_domain`/`multi_domain`/`itinerary`/`domain_error` vocabulary; never derived from prompt text or model output |
 | `trace_context` | no | `{trace_id?, parent_span_id?, correlation_id}` containing identifiers only |
 | `privacy` | yes | `{data_class, allow_prompt_logging, allow_response_cache}`; logging remains metadata-only by default |
 
@@ -237,7 +282,12 @@ Errors use the following stable classes:
 | `internal` | `adapter_error`, `validator_error`, `cancelled` | Safe failure; never expose secrets |
 
 Retry layers do not nest invisibly. Managed clients set SDK automatic retries
-to zero, so the layer can count every physical attempt. Backoff, `Retry-After`,
+to zero, so the layer can count every physical attempt. Check what today's
+number is before you assume this is a no-op: `client.py` passes
+`max_retries` from `LLM_SDK_MAX_RETRIES`, **default 2**, into every
+`OpenAI`/`AsyncOpenAI` construction. One logical call can therefore already be
+three billed HTTP attempts, and `record_response_usage` only ever sees the last
+one — measuring that gap is a good first result for your baseline. Backoff, `Retry-After`,
 deadline and expected next-attempt cost are checked before sleeping or calling.
 A compatibility retry changes only the field named by a tested capability rule.
 A validation retry uses a versioned call-site repair template and the original
@@ -365,7 +415,8 @@ The Interim Report is not extra work added on top of the schedule: S1 weeks
 
 ## Risks and safeguards
 
-- **Hidden SDK retries defeat accounting.** Managed clients disable them and
+- **Hidden SDK retries defeat accounting.** This is not hypothetical: the
+  default is `LLM_SDK_MAX_RETRIES=2` today. Managed clients disable them and
   make the service layer the only retry owner.
 - **Valid JSON can still be wrong.** A call-site validator checks known domain,
   allowed action keys and supplied facts after JSON Schema validation.

@@ -54,6 +54,8 @@
 
 每个 `RecommendationItemInternal` 必须且只能具有这些共享字段：`id`、`domain`、`title`、`subtitle`、`description`、`image_url`、`url`、`rating`、`reviews_count`、`source`、`tags`、`why`、`gps_coordinates`、`raw`。可选值缺失时为 null，不能编造。MusicBrainz recording/artist ID 等领域字段只能从已校验的 `raw` 读取。
 
+`RecommendationItemInternal` 只是本 proposal 给一个**已经存在**的形状起的名字，不要去代码里找这个类。它就是 `service.py` 里的 `RecommendationItem`，即 graph 内部传递的 item；对外那个更严格的是 `main.py` 里的 `RecommendationItemAPI`，字段完全一样**但没有 `raw`**。区分这两个名字很重要：`raw` 正是你的 provider 专有特征所在，也正是绝对不能流到客户端的东西。
+
 ### `ItemInteractionV1`
 
 | 字段 | 类型与规则 |
@@ -65,7 +67,37 @@
 | `result_id` | 展示该 item 的 result |
 | `occurred_at` | 服务端记录时间 |
 
-项目需要新增 additive 的 item-level **Save / Not interested / Played** 控件和 repository，或使用导师提供的等价 seam。现有 result-level `/api/feedback` 不能改名冒充 item feedback。重复 `event_id` 必须幂等；空 history 是必须支持的 cold-start 输入。
+**这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
+（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+generic 结果卡片下看到 **Save / Not interested / Played** 三个 chip，游客看不到。
+不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
+
+它在哪、你调什么：
+
+| 部分 | 位置 |
+|---|---|
+| 表与迁移 | `item_interactions`，`alembic/versions/20260821_0007_item_interactions.py` |
+| 你的读取接缝 | `business_repositories.item_interaction_repository.list_for_user(user_id, domain="music")`——按时间排序，默认只返回生效行；`include_revoked=True` 拿完整审计轨迹 |
+| 线上投影 | `business_models.to_interaction_v1(record)` 给出的正是上表的 `ItemInteractionV1` 形状，外加 `schema_version="item-interaction.v1"`；不含 `user_id` 也不含 payload，可以直接 dump 进你的 evaluator fixture |
+| HTTP（UI 和冒烟测试用） | `POST/GET /api/item-interactions`、`DELETE /api/item-interactions/{event_id}`、`GET /api/item-interactions/options?domain=music` |
+| UI 控件 | `MetaRec-ui/src/ui/ItemInteractionControls.tsx`，由 `Chat.tsx` 里的 `GenericItemsSection` 挂载 |
+| 契约测试 | `tests/test_item_interactions_api.py`（单元）和 `tests/test_item_interactions_pg.py`（Postgres）——先读它们，它们就是可执行的规格 |
+
+以下语义你必须建模正确，因为它们是**数据库层面强制**的，不只是写在文档里：
+
+- `event_id` 是幂等键。重放同一个 id 会返回已存的那一行。
+- `save` 和 `hide` 是**开关**：每个 (user, domain, item) 各自最多一条*生效*行，而且二者互斥——
+  save 会取消 hide，hide 会取消 save。撤销是设置 `revoked_at`，不会硬删除。
+  一个 partial unique index 保证了即使并发点击也成立。
+- `positive`、`negative`、`consumed` 是**只追加的事件**。在"Played"上点两次就是两行、两个时间戳。
+  这是故意的：你的 ranker 需要重复信号，所以加载历史时绝不要把它们合并。
+- `positive`/`negative` API 接受，但**目前没有 chip**。不要假设真实数据里会看到它们；按现有的三个来设计。
+- 每一行都保留一个有界的 `payload.item` 快照（`title`、`subtitle`、`source`、`url`）以及它出现时的
+  `result_id`/`task_id`，因此你可以不重新调 provider 就重建离线数据集。provider 的 `raw` 块永远不会存进去。
+
+空 history 仍然是必须支持的 cold-start 输入；identity 的警告也依然成立：`item_id` 就是
+`generic_graph._item()` 分配的那个值，对 music 域来说它的稳定性取决于派生它的 provider id。
+两个 id 指向同一个东西时如何合并，由你的 identity 章节决定——存储层不会替你做这件事。
 
 ## 完整运行时输出契约 — `RankerResultV1`
 
@@ -87,6 +119,23 @@
 
 Adapter 必须接在 **provider normalisation/deduplication 之后、现有 top-10/public-result projection 之前**。它只能重排或排除输入候选，不能创建 item 或改变 provider 事实。按 ranked ID join 回原 internal object，再通过当前严格 `RecommendationItemAPI` 校验。Score/component 只保留为服务端实验 metadata 或显示于 Debug Arena，不增加 public field；只有现有 `why` 可接收确定性解释。
 
+具体来说，这条接缝就是 `langgraph_metarec/graphs/generic_graph.py` 里的一行：
+
+```python
+state["items"] = _rank_items(items)[:10]
+```
+
+`_rank_items` 先用 `_same_recommendation` / `_merge_recommendation_items` 去重，
+再按 `_item_score` 排序，而 `_item_score` 就是元组
+`(rating, reviews_count, raw["popularity"], title)`。这个排序**就是** B0——
+在想着超过它之前，先把它一模一样地复现出来。你的 ranker 替换的是排序，不是去重，
+`[:10]` 这一刀仍然排在你后面。
+
+注入方式建议直接用 graph 已有的机制：`GenericGraphAdapters` 就是目前传入
+`tool_registry` 和 gather `reasoner` 的那个 dataclass，在它上面加一个可选的
+`ranker` 字段，既能让 flag-off 路径保持逐字节一致，也能让你的测试不必 monkeypatch。
+构造它的入口是 `run_generic_domain_graph`。
+
 Feature flag `METAREC_MUSIC_RANKER` 只有 `legacy` 与 `domain_v1`。缺省为 `legacy`，非法配置在启动时失败。`legacy` 绕过 adapter 和 interaction read，必须匹配冻结 B0 response fixture。运行错误、超时、空输出或未知 ranked ID 都回退到原候选顺序并带 warning。本次 query 的明确 constraint 是 hard filter，永远高于 profile/history。
 
 ## 交付物与工作量
@@ -95,7 +144,7 @@ Feature flag `METAREC_MUSIC_RANKER` 只有 `legacy` 与 `domain_v1`。缺省为 
 2. **D1 — Dataset 与 ID adapter。** 制作有许可、版本化的小型 ListenBrainz sample、mapping report、data sheet 和确定性 split。
 3. **D2 — Baselines。** 在 snapshot 上复现 B0，实现 B1，记录 tuned hyperparameters、popularity 与 item coverage。
 4. **D3 — Hybrid ranker。** 实现 M2、fallback、score/reason provenance，以及短期/长期 signal 消融。
-5. **D4 — 运行时接入。** 契约、item interaction seam、feature flag、strict response projection 和 network-free contract tests。
+5. **D4 — 运行时接入。** 契约、对已落地 item-interaction 接缝的读取 adapter、feature flag、strict response projection 和 network-free contract tests。
 6. **D5 — 评测。** 一条命令生成 offline report、逐 case artifact、不确定性、slice、latency 与 opt-in live smoke test。
 
 建议进度：第一学期 1–4 周理解系统/数据，5–8 周 B0/B1，9–13 周 M2 prototype；第二学期 1–5 周接入，6–10 周 locked evaluation，11–13 周报告与 demo。

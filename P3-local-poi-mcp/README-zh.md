@@ -411,6 +411,12 @@ Interim Report 是正式交付物，准备报告所需时间已经计入工作�
 - 从至少 200 个 POI、600 条观察构建 gold clusters；两名标注者共同标注一个分层
   子集。按 canonical POI 与地理区域切分，禁止随机切分派生 pair。
 - 比较原生 ID 精确匹配、规范名称+距离、当前批内 heuristic 和拟议分阶段 resolver。
+  接第三个 arm 之前要先知道两件事：所谓"当前批内 heuristic"指的是
+  `generic_graph._same_recommendation` + `_merge_recommendation_items`，而它
+  **只对酒店和景点存在**——餐厅路径（`restaurant_graph.py`）完全没有去重，
+  `gmap.source_matcher` 是个被 allowlist 过滤掉的 `passthrough` 空壳。所以在
+  餐厅域，这个 arm 要作为**移植过来的** heuristic 来跑并如实标注；在酒店和景点
+  域它才是真正的现任方案。
   报告候选召回、pairwise precision/recall/F1 与 B³ 聚类指标；误合并须独立报告，
   且其代价高于 abstain。
 - 在许可保存的 snapshot 上建立 50-80 个固定本地检索 query。汇集所有系统的

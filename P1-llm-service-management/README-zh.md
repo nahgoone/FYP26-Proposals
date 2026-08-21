@@ -65,20 +65,36 @@ Core 实现覆盖共享的同步/异步 completion 路径，并盘点所有生�
 验证和计费可以服务所有已盘点调用点，但成本路由最初只允许以下两个低风险
 tag：
 
-- `conversation.summary`，且可信结构化元数据必须说明
-  `contains_itinerary_state=false`；
-- `confirmation.payload`，且必须同时满足
-  `contains_itinerary_state=false` 与 `request_mode=standalone_item`。
+- `conversation.summary`（对应现有 `llm_service.summarize_conversation`），且
+  可信结构化元数据必须说明 `contains_itinerary_state=false`；
+- `confirmation.payload`（对应现有 `llm_service.generate_confirmation_payload`），
+  且必须同时满足 `contains_itinerary_state=false` 与
+  `request_mode=single_domain`。
 
-这两个 current call site 并非都已有上述字段，因此 P1 必须实现 authoritative
-producer，不能依赖 prompt inspection。`summary_safety_context.v1` 只从类型化
-task/conversation-node execution metadata 产生 `contains_itinerary_state` 与
-`request_mode`；任何相关 node 缺失或未分类都输出 `unknown` 并走 baseline。
-`confirmation_context.v1` 读取 request orchestration path 已持有的 typed routing/task
-mode。每个 producer 输出 `producer_id`、`context_version` 和 `produced_at_utc`；manager
-只接受已注册且新鲜的版本。两者都必须包含 eligible standalone 与
-ineligible/unknown fixtures。这样 `conversation.summary` 有真实 enrollment path，
-无需 LLM layer 从 conversation text 推断安全性。
+`request_mode` 直接复用 `routing_graph.py` 里已经存在的路由词表：
+`single_domain`、`multi_domain`、`itinerary`、`domain_error`。**不要另起新名字。**
+v1 中只有 `single_domain` 可走 cheap route；其余取值以及缺失值一律走 baseline。
+
+这两个 call site 现在都没有上述字段，所以你必须自己实现 authoritative producer，
+而不是去 inspect prompt。先看这两个签名就明白为什么：
+`summarize_conversation(client, prior_summary, new_turns, model)` 收到的是两个
+纯字符串，`generate_confirmation_payload(...)` 收到 `domain` 但没有路由 mode。
+你需要的类型化证据在上一层：
+
+- `summary_safety_context.v1` —— `conversation_context.compute_summary_update`
+  折叠进 `new_turns_text` 的那些持久化消息本身仍带着 `metadata`，而一次
+  itinerary 轮次在那里是有标记的：`metadata["domain"] == "itinerary"`、
+  `metadata["graph"] == "itinerary_graph"` 以及一个 `metadata["itinerary"]` block
+  （写入点在 `service.py`）。请在文本被拍平**之前**从这些类型化标记推导该 flag——
+  最干净的做法是让它跟现有的 `SummaryUpdate` dataclass 一起返回。任何你无法
+  分类的相关消息都输出 `unknown` 并走 baseline。
+- `confirmation_context.v1` —— 读取 request orchestration path 已持有的
+  `active_route["mode"]`。
+
+每个 producer 输出 `producer_id`、`context_version` 和 `produced_at_utc`；manager
+只接受已注册且新鲜的版本。两者都必须包含 eligible single-domain 与
+ineligible/unknown fixtures。这样 `conversation.summary` 就有了真实的 enrollment
+path，无需 LLM layer 从 conversation text 推断安全性。
 
 若安全上下文缺失、过期或互相矛盾，则 fail closed 到当前 baseline model。
 Itinerary 抽取/修复、tool planning、gather action、通用意图/偏好分析以及最终
@@ -92,6 +108,29 @@ P4 拥有 provider health 与 tool scoping。进入 `LLMRequestV1` 的工具必�
 LLM definition、tool choice 校验与响应后的 dispatch guard；dispatch 还要检查父级
 P4 catalog。因此 P1 只能缩小 eligible set，绝不能恢复 P4 已排除的工具。P8 只观察
 其 trace adapter 定义的有界 metadata，不选择 provider、不重试，也不计费。
+
+### 工具有两种形态，不是一种——设计 projection 之前先确认这点
+
+MetaRec 并不是到处都在用 OpenAI function calling，这一点很多人会踩坑。
+今天恰好有两种形态，`LLMToolProjectionV1` 必须能渲染到这两边：
+
+| 形态 | 位置 | 工具列表如何到达模型 | 回答如何校验 |
+|---|---|---|---|
+| **原生 `tools=`** | `agent/agent_plan.py`（`TOOLS`），由 `graphs/restaurant_graph.py` 同步调用 | Chat Completions 调用上真实的 `tools=[...]` 参数 | `llm_compat._restore_tool_names` 把带点的名字还原，再由 `restaurant_graph._allowed_tools` 二次过滤 |
+| **Prompt 内嵌** | `llm_service.propose_gather_action`，由 `service.py` 为每个 generic 领域调用 | 工具名及其可调参数被 `json.dumps` 进 user message | `if action.get("tool") not in tools: return None`——一次普通的 Python 成员检查 |
+
+请在设计阶段就考虑以下后果，不要留到后期才发现：
+
+- `llm_compat._sanitize_tool_names` 里的点号净化只在 `request["tools"]` 是 list
+  时才触发，所以在 generic 路径上它**根本不会执行**。一个只处理 SDK 形态的
+  projection，对七个领域中的六个来说等于什么都没做。
+- `llm_service.py` 里的 `_GATHER_TUNABLE_PARAMS` 是对工具表面的**第二份**硬编码
+  描述，和 `tool_registry.ToolSpec.input_schema`、以及 `agent_plan.SYSTEM_PROMPT`
+  的 `[可用工具]` 段落并列。同一批事实存了三份，正是 P4 的单一 catalog 想消除的
+  drift；请在 Interim Report 里说明你的 projection 成为其中哪一份的来源。
+- 因此在 generic 路径上，"工具可见性"指的是**哪些名字出现在 prompt JSON 和那个
+  成员列表里**，而不是哪些出现在 SDK 参数里。你的 invariant 测试也必须断言渲染
+  后的 prompt，而不只是 SDK kwargs。
 
 ## Provider capability registry
 
@@ -212,7 +251,11 @@ SDK method 就产生且只产生一个 attempt 和一个 usage event，即使调
 | `internal` | `adapter_error`、`validator_error`、`cancelled` | 安全失败，绝不暴露 secrets |
 
 各重试层不得隐式嵌套。Managed client 将 SDK automatic retry 设为 0，使管理
-层能够计算每个物理 attempt。在 sleep 或调用前检查 backoff、`Retry-After`、
+层能够计算每个物理 attempt。动手前先确认现状值，不要以为这步是空操作：
+`client.py` 会把 `LLM_SDK_MAX_RETRIES`（**默认 2**）作为 `max_retries` 传给每一次
+`OpenAI`/`AsyncOpenAI` 构造。也就是说一次逻辑调用今天就可能是三次计费的 HTTP
+尝试，而 `record_response_usage` 只看得到最后一次——把这个差值量出来，是你
+baseline 阶段很好的第一个结果。在 sleep 或调用前检查 backoff、`Retry-After`、
 deadline 和预计下次成本。兼容重试只能修改已测试 capability rule 指定的一个
 字段。验证重试使用版本化调用点 repair template 与原始可信 validator inputs，
 不能要求模型编造缺失证据。所有 attempts，包括被丢弃的 cheap answer，都要
@@ -323,7 +366,8 @@ effect size、CI、eligible-traffic coverage 与 price sensitivity。
 
 ## 风险与保护措施
 
-- **隐藏的 SDK retry 会破坏计费。** Managed client 禁用 SDK retry，服务层是
+- **隐藏的 SDK retry 会破坏计费。** 这不是假设：当前默认值就是
+  `LLM_SDK_MAX_RETRIES=2`。Managed client 禁用 SDK retry，服务层是
   唯一 retry owner。
 - **有效 JSON 仍可能错误。** JSON Schema 后，调用点验证器继续检查已知
   domain、allowed action keys 与 supplied facts。

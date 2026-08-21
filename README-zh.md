@@ -75,6 +75,62 @@ producer 或 adapter，确保能独立开发和验收。
   normalize/dedup 之后、top-k 之前；关闭 feature flag 时当前 generic 输出即 baseline，
   且保持不变。
 
+## 先看这里：这些接缝到底在代码的哪儿
+
+你不需要先把整个后端逆向一遍才能开工。proposal 里提到的每一条接缝，下表都给出了
+对应的文件和符号名。除特别说明外，路径都相对于 `MetaRec-backend/`。先 pin 住你的
+commit，然后自己逐行确认一遍——行号会漂移，符号名基本不会，而且**确认这件事本身
+就是 Interim Report 的一部分**。
+
+| 你要找的东西 | 在哪里 |
+|---|---|
+| 产品实际发出的全部 LLM 调用 | 一共 16 处调用表达式：`llm_service.py`（11 处，分布在 9 个函数里）、`internal/debug/router.py`（2 处）、`main.py` 的 `_debug_sdk_chat`（1 处）、`agent/agent_plan.py`（1 处）、`agent/agent_summary.py`（1 处）。自己数一遍，这是第一件该做的事。 |
+| Provider 客户端 | `client.py` — `create_sync_client`、`create_async_client`、`create_agent_sync_client`、`create_sync_azure_client` |
+| 参数兼容性重试与工具名净化 | `llm_compat.py` — `create_chat_completion`、`create_chat_completion_async` |
+| Token/成本账本 | `llm_usage.py` — `record_response_usage`；作用域由 `service.py` 的 `_usage_scope` 打开 |
+| 滚动会话摘要 | `conversation_context.py` — `compute_summary_update` 返回 `SummaryUpdate`；由 `service.py` 的 `_apply_conversation_summary` → `llm_service.summarize_conversation` 消费 |
+| 确认消息 + quick actions | `llm_service.generate_confirmation_payload`，由 `service.py` 调用 |
+| 工具目录 | `langgraph_metarec/tool_registry.py` — `ToolSpec`、`ToolRegistry.resolve/dispatch`、`build_default_tool_registry()`（共 18 个工具） |
+| 餐厅工具规划 | `agent/agent_plan.py`（`SYSTEM_PROMPT` + `TOOLS`），由 `graphs/restaurant_graph.py` 调用；规划后的 allowlist 是 `_allowed_tools` |
+| 通用候选召回 | `graphs/generic_graph.py` — `build_generic_domain_graph`、`run_generic_domain_graph`，adapter 注入点在 `GenericGraphAdapters` |
+| Provider 记录 → 内部 item | `graphs/generic_graph.py` — `normalize_tool_items`、`_item` |
+| 去重 / 合并 / 排序（D1–D4 的接缝） | `graphs/generic_graph.py` — `_same_recommendation`、`_merge_recommendation_items`、`_rank_items`；落地形式是 `state["items"] = _rank_items(items)[:10]` |
+| 工具调用参数 | `graphs/generic_graph.py` — `_parameters_for_tool` |
+| Graph 入口 | `graphs/request_orchestrator.py`、`routing_graph.py`、`task_graph.py`、`generic_graph.py`、`restaurant_graph.py`——全部通过 `await graph.ainvoke(...)` 执行 |
+| Debug Arena | 后端 `internal/debug/router.py`；前端 `MetaRec-ui/src/ui/DebugArena.tsx` |
+| 画像与旧版记忆 | `profile_model.py` — `normalize_profile`、`taste_persona_of`、`profile_memory_entries_from_preferences`、`merge_profile_memory_entries`、`summarize_profile_memory`、`apply_profile_memory_from_preferences`、`build_recommender_profile_block` |
+| 各领域偏好表单 | `preference_specs.py` — `supported_domains()`、`build_domain_form()` |
+| 领域识别关键词 | `langgraph_metarec/nodes/domain.py` — `DOMAIN_KEYWORDS`（7 个领域） |
+| 对外响应模型 | `main.py` — `RecommendationItemAPI`、`RestaurantAPI`（均为 `extra="forbid"`）；内部形状是 `service.py` 的 `RecommendationItem` 和 `Restaurant` |
+| 结果反馈（没有 item id） | `internal/feedback/router.py` — `FeedbackCreateAPI` |
+| **Item 级交互（D1–D4 的历史接缝）** | `internal/item_interactions/router.py`；存储 `business_repositories.PostgresItemInteractionRepository`（`list_for_user` 是你的读取路径）；投影 `business_models.to_interaction_v1`；UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`；测试 `tests/test_item_interactions_*.py` |
+
+### 五个容易踩坑的现状事实
+
+动手设计之前先读完这五条，每一条都已经坑过人了。
+
+1. **原生 function calling 只存在于一个地方。** 只有餐厅 planner
+   （`agent/agent_plan.py`）真的往 Chat Completions API 传了 `tools=` 参数。
+   通用路径**不是**这样：`propose_gather_action` 把可用工具名以 JSON 形式塞进
+   prompt，再拿模型的回答去和一个 Python 列表比对。任何"到处都是 function
+   calling"的假设，都需要为 prompt 内嵌的这条路径准备第二种形态。
+2. **Google Maps 和 Yelp 是同一个上游账号。** 两者都走 SerpAPI、共用同一个
+   `SERPAPI_KEY`（`agent/agent_mcp/agent_google_map.py`、
+   `agent/agent_mcp/agent_yelp.py`）。它们是两个 **engine**，不是两个厂商，
+   一次配额耗尽或宕机会同时干掉两边。小红书才是真正独立的（TikHub）。
+3. **`gmap.source_matcher` 什么都不做。** 它的 adapter 直接返回
+   `{"matches": [], "status": "passthrough"}`，而且 `restaurant_graph._allowed_tools`
+   明确把它过滤掉了。也就是说**餐厅域目前完全没有去重**。真正的合并逻辑
+   （`_same_recommendation`、`_merge_recommendation_items`）在 `generic_graph.py`，
+   因此只会对酒店、景点、电影、音乐、图书、商品生效。
+4. **三个餐厅工具从不上报凭据缺失。** `gmap.search`、`xhs.search`、`yelp.search`
+   注册时没有带 `status=_credential_status(...)`，所以即使没有 API key 也仍然是
+   `"active"`。另外 15 个工具则声明了。此外 `DEFAULT_TOOL_REGISTRY` 在 import 时
+   只构建一次，凭据状态在进程启动那一刻就被冻结，且 `ToolSpec` 是 `frozen=True`。
+5. **SDK 已经在你背后重试了。** `client.py` 从 `LLM_SDK_MAX_RETRIES` 读取
+   `max_retries`，默认值是 **2**。所以一次逻辑调用最多可能是三次计费的 HTTP
+   尝试，而 `record_response_usage` 只看得到最后一次。
+
 ## 现有领域 baseline 决策
 
 现有 music、movie、book、product 实现保留为冻结的 **B0 候选召回/规范化 baseline**。
@@ -82,9 +138,43 @@ producer 或 adapter，确保能独立开发和验收。
 而非研究推荐。新 ranker 只能在领域 feature flag 后合入；完成锁定对比和验收评审后，
 才可以删除重复的旧 ranking 逻辑。
 
-当前 thumbs feedback 是整组 result-level feedback，并不包含 item ID，因此不得冒充
-user-item 协同数据。每个领域 proposal 都定义 `ItemInteractionV1`；该接缝提供合法事件前，
-核心评测只能使用公开/冻结数据及 query/profile content fallback。
+结果级的 thumbs feedback 不包含 item ID，因此不得冒充 user-item 协同数据。ranker 需要的
+item 级信号是一条 **MetaRec 里已经落地的共享接缝**（commit `f9276a9`，`/api/item-interactions`，
+表 `item_interactions`）：一套存储、一个 UI 控件、一种 `ItemInteractionV1` 投影，D1–D4 以完全相同的
+方式消费。学生通过 `item_interaction_repository.list_for_user(...)` 读取它，**不要**再做一份各领域
+自己的副本。这张表第一天是空的，所以在真实事件积累起来之前，核心评测依然立足于公开/冻结数据
+加 query/profile content fallback——这条接缝是给在线集成和"带真实历史"的那一个诚实切片用的，
+不是公开数据集的替代品。
+
+## 哪些东西需要导师给，什么时候要
+
+这些题目大部分是自足的，但确实有几项东西只有导师能给，没有就开不了工。**早点问**
+——第一学期第 1–2 周就问，不要等到真的要用的那周——并把答复记进 Interim Report。
+如果申请还没批下来，就如实写明，同时继续走 fixture 那条路：每个题目在设计上都
+保证了"不会因为等一个凭据而卡死"。
+
+| 题目 | 只有导师能提供的东西 | 最晚何时问 |
+|---|---|---|
+| P1 | 至少两个获批 live LLM 来源的凭据和一份书面价格表，外加消费上限。哪些 call site 允许走 cheap route 的批准，以及冻结的 non-inferiority margin。 | S1 第 2 周 |
+| P3 | 缓存 provider 字段的保留/授权立场确认——它直接决定你整张 retention matrix。以及在把本地 facade 用于 itinerary 请求之前的批准（v1 的答案是：不行）。 | S1 第 3 周 |
+| P4 | SerpAPI 和 TikHub 凭据，以及 live capture 的明确调用/成本预算。开锁定集之前对 pooled judging 方案的签字。 | S1 第 2 周 |
+| P6 | 如果你想用合成人设以外的任何数据，需要伦理审查结论；参与者数据的留存方案；锁定测试前冻结的最小效应量。 | S1 第 3 周 |
+| P8 | 存储 debug event 时可接受哪份脱敏策略的确认，以及 Debug Arena 的管理员权限。 | S1 第 4 周 |
+| P9 | 每个播客 provider 在上线前对其条款的批准；只用 fixture 的 adapter 不需要任何批准。 | S1 第 4 周 |
+| D1–D4 | 没有阻塞项：item 级交互接缝已经合入（`f9276a9`）。只有当你认为 `ItemInteractionV1` 需要一个无法从 `payload.item`、`result_id` 或 `task_id` 推出的字段时才来问——而且除非四个领域都需要，否则答案多半是"不加"。 | — |
+
+有两件事导师不会替你做，请据此排期：
+
+- **不会有人给你一份干净的 item 级交互数据集。** 接缝是有的（`/api/item-interactions`），
+  但在真实用户点过 Save / Not interested / Played 之前，那张表是空的——而现有的
+  `/api/feedback` 补不上这个缺口：看一眼 `FeedbackCreateAPI` 就会发现里面是 `result_id`、
+  `task_id`、`branch_id`、`conversation_id`、`message_id`，**完全没有 item ID**。
+  任何"MetaRec 已经有用户—物品协同数据"的说法都是错的。你的锁定评测立足于公开数据；
+  真实历史是单独报告的一个切片，绝不是主要证据。
+- **itinerary 路径是禁区，而且会一直是禁区。** 那是导师正在进行的研究。你可以读它、
+  通过获批的接缝观察它、并证明你没有让它退化；但你不能改 solver 目标函数、
+  检索循环、ETA/sanity 逻辑或 itinerary task pipeline。请从第一天就把
+  "itinerary 请求"设计成 feature flag 里的一等关闭开关，而不是事后再补。
 
 ## 所有题目的 Interim Report 规则
 

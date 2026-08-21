@@ -78,6 +78,8 @@ Validated `raw` may supply ASIN/provider ID, brand, model, category, attributes,
 price amount/currency, availability and provider popularity. Unverified text is
 not promoted to a hard-filter field.
 
+`RecommendationItemInternal` is this proposal's name for a shape that already exists — do not go looking for that class. It is `RecommendationItem` in `service.py`, the internal item the graph passes around; the public, stricter one is `RecommendationItemAPI` in `main.py`, which is the same field list **minus `raw`**. The two names matter because `raw` is exactly where your provider-specific features live and exactly what must never reach the client.
+
 ### `ItemInteractionV1`
 
 | Field | Type and rule |
@@ -89,10 +91,48 @@ not promoted to a hard-filter field.
 | `result_id` | result that showed the item |
 | `occurred_at` | server-recorded timestamp |
 
-Add item-level **Save / Not interested / Purchased or used** controls and a
-repository, or consume an equivalent supervisor-provided seam. Existing
-result-level `/api/feedback` remains distinct. Duplicate events are idempotent;
-empty history is a valid cold-start request.
+**This seam already exists — you consume it, you do not build it.** MetaRec
+ships an item-level interaction store and UI (commit `f9276a9` on
+`feat/itinerary`, "item-level interaction seam"). Registered users see
+**Save / Not interested / Purchased** chips under every generic result card;
+guests do not. Do not add a second control or a second table, and do not
+relabel the result-level `/api/feedback` as item feedback — it still has no
+item id.
+
+Where it lives and what you call:
+
+| Piece | Location |
+|---|---|
+| Table and migration | `item_interactions`, `alembic/versions/20260821_0007_item_interactions.py` |
+| Your read seam | `business_repositories.item_interaction_repository.list_for_user(user_id, domain="product")` — chronological, active rows only by default; `include_revoked=True` for the full audit trail |
+| Wire projection | `business_models.to_interaction_v1(record)` gives exactly the `ItemInteractionV1` shape above plus `schema_version="item-interaction.v1"`; it carries no `user_id` and no payload, so it is safe to dump into your evaluator fixtures |
+| HTTP (UI and smoke tests) | `POST/GET /api/item-interactions`, `DELETE /api/item-interactions/{event_id}`, `GET /api/item-interactions/options?domain=product` |
+| UI control | `MetaRec-ui/src/ui/ItemInteractionControls.tsx`, mounted from `GenericItemsSection` in `Chat.tsx` |
+| Contract tests | `tests/test_item_interactions_api.py` (unit) and `tests/test_item_interactions_pg.py` (Postgres) — read them; they are the executable spec |
+
+Semantics you must model correctly, because they are enforced in the
+database, not just documented:
+
+- `event_id` is the idempotency key. Replaying one returns the stored row.
+- `save` and `hide` are **toggles**: at most one *active* row each per
+  (user, domain, item), and they are mutually exclusive — saving un-hides,
+  hiding un-saves. Undo sets `revoked_at`; nothing is hard-deleted. A partial
+  unique index guarantees this even under concurrent taps.
+- `positive`, `negative` and `consumed` are **append-only events**. Two taps
+  on "Purchased" are two rows with two timestamps. That is deliberate: your
+  ranker needs the repeat, so never collapse them when you load history.
+- `positive`/`negative` are accepted by the API but have **no chip yet**. Do
+  not assume you will see them in real data; design for the three that exist.
+- Each row keeps a bounded `payload.item` snapshot (`title`, `subtitle`,
+  `source`, `url`) and the `result_id`/`task_id` it was shown in, so you can
+  rebuild an offline dataset without re-calling providers. The provider `raw`
+  blob is never stored there.
+
+Empty history is still a required cold-start input, and the identity caveat
+stands: `item_id` is whatever `generic_graph._item()` assigned, which for
+product is only as stable as the provider id it was derived from. Your
+identity section decides how two ids for the same thing are reconciled — the
+store does not do that for you.
 
 ## Complete runtime output contract — `RankerResultV1`
 
@@ -129,6 +169,25 @@ back to untouched internal items and validates the existing strict
 `RecommendationItemAPI`. Scores/components remain in server experiment
 metadata or Debug Arena; no new public field is introduced.
 
+Concretely, that seam is one line in
+`langgraph_metarec/graphs/generic_graph.py`:
+
+```python
+state["items"] = _rank_items(items)[:10]
+```
+
+`_rank_items` de-duplicates via `_same_recommendation` /
+`_merge_recommendation_items` and then sorts by `_item_score`, which is the
+tuple `(rating, reviews_count, raw["popularity"], title)`. That sort **is** B0 —
+reproduce it exactly before you try to beat it. Your ranker replaces the sort,
+not the de-duplication, and the `[:10]` cut stays after you.
+
+For injection, prefer the mechanism the graph already has:
+`GenericGraphAdapters` is the dataclass through which `tool_registry` and the
+gather `reasoner` are already passed in, so adding an optional `ranker` field
+there keeps the flag-off path byte-identical and keeps your tests free of
+monkeypatching. `run_generic_domain_graph` is the entry point that builds it.
+
 Feature flag `METAREC_PRODUCT_RANKER` accepts exactly `legacy|domain_v1`,
 defaults to `legacy`, and rejects invalid startup values. Legacy bypasses the
 ranker and interaction access and exactly reproduces frozen B0 fixtures. Error,
@@ -150,7 +209,7 @@ rules before scoring. Profile/history can never override them.
    collaborative baseline on development data only.
 4. **D3 — M2 ranker.** Hard constraint engine, complex-query/attribute features,
    hybrid score, cold fallback, reason codes and ablations.
-5. **D4 — Integration.** Contracts, item interaction seam, feature flag,
+5. **D4 — Integration.** Contracts, a read adapter over the shipped item-interaction seam, feature flag,
    strict projection, fallback and network-free tests.
 6. **D5 — Evaluation.** One-command report, per-case artifacts, user-bootstrap
    intervals, keyword/complex and head/tail slices, latency and live smoke.

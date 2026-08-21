@@ -55,13 +55,34 @@ proposal 必须准确描述现状。
 
 允许修改的范围仅包括小型 trace module、经过审查的 graph runner config 传递、internal debug storage/API、Debug Arena types/components 以及测试。当前 graph invocation 清单为：
 
-- `langgraph_metarec/graphs/request_orchestrator.py`
-- `langgraph_metarec/graphs/routing_graph.py`
-- `langgraph_metarec/graphs/task_graph.py`
-- `langgraph_metarec/graphs/generic_graph.py`
-- `langgraph_metarec/graphs/restaurant_graph.py`
+先看第三列——它决定了每个 runner 需要多少管道工作，也是本项目最常见的一个意外。
 
-每一个当前或未来新增的 nested `ainvoke` 都必须经过同一个已审查 helper，或显式传递相同 trace config。helper 在合并 tracing callbacks/metadata 时，不得覆盖 checkpointer `thread_id` 或其他业务 config。独立调用的 child graph 获得新的 `graph_instance_id`，并链接到父 node run。
+| Runner | 谁调用它 | 目前传给 `ainvoke` 的 config |
+|---|---|---|
+| `graphs/request_orchestrator.py` | `service.py` | `{"configurable": {"thread_id": ...}}` —— 要**合并**，不要替换 |
+| `graphs/task_graph.py` | `service.py` | `{"configurable": {"thread_id": ...}}` —— 要**合并**，不要替换 |
+| `graphs/routing_graph.py` | orchestrator 的某个 node 内部 | **没有** —— 需要你新增参数 |
+| `graphs/generic_graph.py` | `service.py` | **没有** —— 需要你新增参数 |
+| `graphs/restaurant_graph.py` | `service.py` | **没有** —— 需要你新增参数 |
+
+也就是说五个 runner 里有三个今天是 `await graph.ainvoke(state)`，压根没有第二个
+参数。对这三个来说，"合并 trace config" 实际含义是"从调用方一路把一个可选 config
+参数传下来"，会动到 `service.py` 和 `request_orchestrator.py` 的函数签名。请把这
+部分管道当成正经工作量来排期，不要当细节。
+
+**这些不是 LangGraph subgraph。** 五张图各自独立编译，由普通 Python 代码调用，
+没有任何一张被注册为另一张图里的 node。这意味着 LangGraph 自带的 subgraph 机制
+——streaming API 上的 `subgraphs=True`、带点的 namespace 路径——**不会**帮你把它们
+串起来，去找这条路是死胡同。父子关系只能来自 callback 的 `run_id`/`parent_run_id`
+链，加上你自己传播的 config。
+
+它们之间的关系也不一样，你的 parent/child 覆盖率指标要区分清楚：
+`routing_graph` 确实运行在 orchestrator 的一个 node **内部**，因此有真实的父
+node run；而 `restaurant_graph` 和 `generic_graph` 是从 `service.py` 在某个 task
+之下启动的，它们是 task 之下的**兄弟**，不是任何 node run 的子节点。不要给它们
+伪造一个 node 父节点。
+
+每一个当前或未来新增的 nested `ainvoke` 都必须经过同一个已审查 helper，或显式传递相同 trace config。helper 在合并 tracing callbacks/metadata 时，不得覆盖 checkpointer `thread_id` 或其他业务 config。独立调用的 child graph 获得新的 `graph_instance_id`：存在父 node run 时链接到它，否则链接到所属 task。
 
 团队不得重构推荐逻辑、添加 hosted LangSmith 依赖、建设通用分布式 tracing 平台，或修改 itinerary constraint/solver 行为。若 callback chain 已经暴露通用 LLM/tool 生命周期，可以把它们表示为仅含 metadata 的 child event；原始 prompt、response 与 provider record 均不在范围内。
 
@@ -323,6 +344,30 @@ comparison endpoint 接受 `GraphTraceDiffRequestV1`：
 4. **安全 state differ。** 在 node start/end 时，只投影 server allowlist 中的 state field，完成 sanitization 与 bounds 后，再比较 node input 和返回 update。非 allowlisted value 默认表示为 omission marker，而不是可能带来不必要关联的 hash。
 5. **原子 store。** sequence 分配和 append 必须处于同一个 per-trace critical section 或 transaction 中。并发 callback 不得执行无锁 read-modify-write。条件允许时持久化 terminal marker；restart 后将 unmatched start 恢复为 `incomplete`。
 6. **分页 API。** 只返回 supplied sequence cursor 之后的 event。UI 可保持现有 1.5 秒 cadence，run 终止后退避，并持续读取至 `has_more=false`，且不能重排或重复 event。
+
+### 现有存储满足不了 invariant 5——请按"要换掉它"来排期
+
+第一周就把 `internal/debug/router.py` 里的 `DebugTraceStorage` 打开看。它是
+**一个 run 一个 JSON 文件**，放在 `MetaRec-backend/debug_traces/<run_id>.json`，
+而且每次写入都是整文件 `json.dump`。`append_event()` 和 `update()` 都是
+load → 改 → `save()`，而那把 `threading.Lock` 只锁住了 `save()` 这一半，
+所以 read-modify-write 实际上是没有保护的。而且它是 `threading.Lock`，
+只在单进程内有效。
+
+有两个后果请在设计之初就绕开，别等到跑并发测试时才发现：
+
+- **开销。** 一条 5,000 event 的 trace 这样存，等于每来一个 event 就重写一遍整个
+  文件，随 event 数量呈平方增长。而你自己的验收标准是 50 个并发 traced run
+  ——整文件重写扛不住。你想要的形状是 append-only 事件日志（一 event 一行，
+  以 `(trace_id, sequence)` 为键），底层用 Postgres 或每条 trace 一个独立的
+  append-only 文件都行。这样 sequence 分配和追加就变成一次被保护的操作，
+  而不是 read-modify-write。
+- **持久性。** `debug_traces/` 位于容器文件系统上，而部署目标是 Hugging Face
+  Docker Space——它的文件系统会在 48 小时休眠/唤醒周期以及每次 rebuild 时被清空。
+  因此 1–30 天的 `retention_days` 在部署环境里是当前存储根本兑现不了的。
+  要么把 trace 放进 Postgres、和应用其他状态放在一起；要么在报告里明确写出
+  "retention 仅限本地，部署的 Space 只保留到下次重启"。**不要承诺一个你交付不了的
+  30 天保留期。**
 
 LangGraph 官方 [Event streaming 文档](https://docs.langchain.com/oss/python/langgraph/event-streaming)介绍 typed projection 与 nested stream；官方 [Streaming 文档](https://docs.langchain.com/oss/python/langgraph/streaming)介绍 updates、tasks、debug mode 与 subgraph namespace。它们是设计参考，并不允许把一个 graph 执行两次。在仓库当前固定版本下，基于现有 `ainvoke` path 的 callback/config capture 是核心方案。只有在经过审查、能返回相同业务输出并且替换而非陪跑 `ainvoke` 时，才可以研究 single-pass streaming migration。
 
