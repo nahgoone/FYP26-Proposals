@@ -1,4 +1,4 @@
-# P9 · Podcast Recommendation as a New MetaRec Domain
+# WP0 · Podcast Recommendation as a New MetaRec Domain
 
 [简体中文](README-zh.md) | **English**
 
@@ -272,24 +272,24 @@ Credentials, request/response headers, cookies, request signatures, arbitrary
 provider JSON and full raw HTTP request/response bodies are forbidden in the
 record, its extensions, fixtures, logs and candidate pipeline.
 
-#### P4 health, probes and pre-LLM scoping
+#### WP7 health, probes and pre-LLM scoping
 
-Podcast tools are ordinary entries in P4's provider/tool policy registry; this
-project consumes [P4's health/scoping contracts](../P4-entity-resolution/README.md)
+Podcast tools are ordinary entries in WP7's provider/tool policy registry; this
+project consumes [WP7's health/scoping contracts](../WP7-entity-resolution/README.md)
 and does not create a second health system.
 Each ToolSpec declares its immutable `provider_id`, configuration requirements,
-probe policy and domain/tags. P4 combines configuration readiness, cached
+probe policy and domain/tags. WP7 combines configuration readiness, cached
 budgeted active probes where provider terms permit them, and passive typed
 dispatch observations into a `HealthSnapshotV1`. Normal request construction
 only reads the cached snapshot—it never launches a fresh probe per user query.
 
 Before the generic seed pass, gather reasoner or any LLM sees tool names, the
-server resolves a P4 `ScopedToolCatalogV1` for `domain=podcast`. The text shown
+server resolves a WP7 `ScopedToolCatalogV1` for `domain=podcast`. The text shown
 to the LLM and the SDK tool definitions are projected from the same catalog.
 `down` and `misconfigured` tools are absent; `recovering` tools remain hidden
-until P4's half-open success rule passes; `degraded` and stale/`unknown` follow
+until WP7's half-open success rule passes; `degraded` and stale/`unknown` follow
 the frozen explicit request policy. A fixture-only or credential-missing
-adapter is also excluded and is never advertised as live. P1 may preserve or
+adapter is also excluded and is never advertised as live. WP5 may preserve or
 shrink this set but cannot add a tool back.
 
 Dispatch performs a second catalog-membership and current-health check. A
@@ -482,13 +482,13 @@ recommendation reason.
    confirmation step. Field types are limited to the existing `FIELD_TYPES`
    set (`select`, `multiselect`, `text`, `range`, `date`, `time`, `number`);
    do not introduce a new widget kind for v1.
-3. Register each live-ready dotted ToolSpec with its immutable provider ID, P4
+3. Register each live-ready dotted ToolSpec with its immutable provider ID, WP7
    health/probe policy and strict planner-visible `{query,max_results,...}`
    schema. Add the dedicated generic parameter bridge and server-side
    `max_results -> limit` mapping. Register both fixture adapters separately; a
    provider without approved access remains disabled and absent from the live
    registry.
-4. Resolve one P4 `HealthSnapshotV1`/`ScopedToolCatalogV1` before constructing
+4. Resolve one WP7 `HealthSnapshotV1`/`ScopedToolCatalogV1` before constructing
    any generic-reasoner/LLM tool text or SDK definitions. Inject provider ID and
    deadline server-side only after catalog membership succeeds.
 5. Normalize, link and rank candidates behind `METAREC_PODCAST_DOMAIN` after
@@ -503,7 +503,7 @@ recommendation reason.
 1. Versioned JSON Schemas, data sheet, identity policy and extension checklist.
 2. Two typed, fixture-conformant provider adapters with limits/error taxonomy,
    plus at least one credential-gated live ToolSpec with immutable provider ID,
-   P4 health/probe registration, scoped-catalog fixtures and a smoke-test command.
+   WP7 health/probe registration, scoped-catalog fixtures and a smoke-test command.
 3. Candidate normalizer, conservative cross-provider resolver and merge audit
    fixture set.
 4. Explainable constraint-aware ranker with baselines and deterministic reasons.
@@ -517,7 +517,7 @@ recommendation reason.
 The Interim Report is a graded project deliverable and its preparation is part
 of the workload. It must contain:
 
-- a student-authored trace from domain routing through preferences, P4 cached
+- a student-authored trace from domain routing through preferences, WP7 cached
   health/probe evidence and `ScopedToolCatalogV1`, pre-LLM tool hiding, generic
   normalization/ranking, service projection and the UI, explicitly showing why
   podcast must not enter itinerary code;
@@ -546,7 +546,7 @@ are the detailed, normative version of the same requirements — read both.
 | **Accept** | One-provider outage returns typed partial results; replay fixtures cover two-provider fusion and outage without network access |
 | **Accept** | All original-domain and itinerary fixtures pass with the feature flag off; flag-off output is byte-equivalent to the frozen generic baseline |
 | **Accept** | Provider-record contract tests reject every missing key, wrong type/nullability, extra extension key and provider mismatch before normalization |
-| **Accept** | For every P4 health state, the textual tool list, SDK definitions and dispatch allowlist agree; hidden tools produce zero provider calls and a typed `no_eligible_tools` outcome |
+| **Accept** | For every WP7 health state, the textual tool list, SDK definitions and dispatch allowlist agree; hidden tools produce zero provider calls and a typed `no_eligible_tools` outcome |
 | **Accept** | No secret, feed content or raw provider object reaches the public response, generated frontend types or an LLM prompt |
 | **Accept** | A defensible null relevance result passes if every contract, safety, identity, reproducibility and integration row above is met |
 
@@ -572,11 +572,11 @@ are the detailed, normative version of the same requirements — read both.
   key, mismatched `native_id`/provider-specific ID, and ToolSpec/envelope/record
   provider mismatch before normalization.
 - A malicious planner payload containing `provider_id`, endpoint, credential or
-  deadline is rejected. For every P4 health state, tests compare the textual
+  deadline is rejected. For every WP7 health state, tests compare the textual
   tool list, SDK definitions and dispatch allowlist: `down`, `misconfigured` and
   not-yet-recovered tools appear in none of them. When all are hidden, there are
   zero provider calls and a typed `no_eligible_tools` outcome. Normal request
-  bursts also obey P4's cached-probe TTL/budget rather than probing per query.
+  bursts also obey WP7's cached-probe TTL/budget rather than probing per query.
 - Parameter-bridge tests prove request `top_k -> max_results -> limit`, exact
   fixed-provider injection and current-request preference precedence. The same
   fixtures show all existing callers still default to 10 and feature-off output

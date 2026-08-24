@@ -1,4 +1,4 @@
-# P3 · Local POI Memory and MCP Retrieval Server
+# WP6 · Local POI Memory and MCP Retrieval Server
 
 [简体中文](README-zh.md) | **English**
 
@@ -7,7 +7,7 @@
 | **Team size** | 3 |
 | **Difficulty** | challenging (●●●●○) |
 | **Student strengths developed** | data modelling, entity resolution, transactional storage, MCP tool design, agent integration, retrieval evaluation |
-| **Consumes** | P4 `POIObservationBatchV1`; a fixture producer is supplied so P3 never waits for P4 |
+| **Consumes** | WP7 `POIObservationBatchV1`; a fixture producer is supplied so WP6 never waits for WP7 |
 | **Headline metrics** | idempotent ingestion, duplicate/merge quality, local-search NDCG@10, MCP contract correctness and p95 latency |
 
 ## Background and why choose this project
@@ -51,15 +51,15 @@ deterministically into MetaRec's existing `RecommendationItem` shape.
 
 ## Scope and ownership boundary
 
-- **P4 owns online retrieval:** provider health, tool visibility, live capture,
+- **WP7 owns online retrieval:** provider health, tool visibility, live capture,
   single-batch normalization and optional within-run entity links.
-- **P3 owns persistence:** schema migrations, cross-batch identity, upsert,
+- **WP6 owns persistence:** schema migrations, cross-batch identity, upsert,
   merge audit, retention/deletion and local search.
-- P4 links are hints, not truth. P3 must be able to ingest a raw valid batch
+- WP7 links are hints, not truth. WP6 must be able to ingest a raw valid batch
   from the supplied fixture producer and make its own persistent identity
   decision.
 - Core storage is a project-local SQLite database in WAL mode behind a repository
-  interface. A PostgreSQL implementation is stretch work; P3 must not add its
+  interface. A PostgreSQL implementation is stretch work; WP6 must not add its
   tables to MetaRec's existing business database merely to simplify the demo.
 - Core domains are `restaurant`, `hotel` and `attraction`. Podcast, movie, music,
   book and product records are not POIs and are rejected by the v1 ingester.
@@ -72,7 +72,7 @@ values, and preserve unknown additive fields under `extensions`. JSON Schema
 
 ### 1. Ingestion input: `POIObservationBatchV1`
 
-P3 consumes the following boundary, whether the producer is P4 or the supplied
+WP6 consumes the following boundary, whether the producer is WP7 or the supplied
 fixture adapter:
 
 ```json
@@ -131,12 +131,12 @@ credential or raw free-text profile is persisted. The storage policy may keep a
 coarse location/search signature, but not the original query when its retention
 class forbids it.
 
-Across the P4/P3 wire, `rating` is null or a number on a normalized 0–5 scale.
-When a provider uses another scale, P4 records the original value/scale and
+Across the WP7/WP6 wire, `rating` is null or a number on a normalized 0–5 scale.
+When a provider uses another scale, WP7 records the original value/scale and
 `normalization_policy_version` in the observation `extensions`; if a conversion
 is not justified, the shared `rating` stays null. `price_level` is null or an
 integer 0–4 under a pinned mapping, with the original provider value retained in
-`extensions`. P3 never compares ratings or prices whose normalization is
+`extensions`. WP6 never compares ratings or prices whose normalization is
 unknown.
 
 ### 2. Ingestion output: `POIIngestReceiptV1`
@@ -374,20 +374,20 @@ fully deterministic:
 | no corresponding v1 field | `open_hours_note`, `flavor_match` and `purpose_match` are null; no value is invented |
 
 Local descriptions or retained provider text are not inserted into an LLM
-prompt, and the result is not mislabelled as Google Maps/Yelp data. In core, P4
+prompt, and the result is not mislabelled as Google Maps/Yelp data. In core, WP7
 excludes all three local facades when `execution_context=itinerary`; enabling
 them for itinerary is a later supervisor-owned decision. A contract test proves
 both generic and standalone restaurant outputs survive their current strict API
 validators.
 
-The three facades are registered in P4's health overlay. A probe verifies the
+The three facades are registered in WP7's health overlay. A probe verifies the
 MCP transport handshake, `list_tools` entry and pinned schema hash under a
-bounded deadline. If the local server/schema is unavailable, P4 removes the
+bounded deadline. If the local server/schema is unavailable, WP7 removes the
 facades before any LLM sees them; a public-provider outage does not by itself
 hide a healthy local tool.
 
 For ingestion, a feature-flagged asynchronous `poi_observation_sink` is invoked
-at the generic/restaurant graph-to-service boundary after P4 has normalized a
+at the generic/restaurant graph-to-service boundary after WP7 has normalized a
 provider batch. It is not called inside the synchronous ToolRegistry worker and
 therefore cannot extend a provider's physical timeout or cause its call to be
 retried. The sink records successful, empty and failed batches (the latter have
@@ -396,7 +396,7 @@ has a bounded queue/deadline. `best_effort` mode returns recommendations with a
 typed persistence warning; the evaluation-only `required` mode fails visibly so
 transaction behaviour can be tested. No request is silently dropped.
 
-The sink accepts only externally sourced P4 observations. P4 emits a separate
+The sink accepts only externally sourced WP7 observations. WP7 emits a separate
 external-only batch, and the sink defensively rejects any observation whose
 `provider_id` is `local-poi-mcp` or whose `tool_name` starts with `local.` using
 `SELF_INGEST_FORBIDDEN`; no entity, source row, recall-membership row or
@@ -413,7 +413,7 @@ itinerary use is supervisor-owned after acceptance.
 ## Deliverables
 
 1. **D1 - Contract pack and data sheet.** JSON Schemas, examples, provider-field
-   retention matrix, threat model and a fixture producer compatible with P4.
+   retention matrix, threat model and a fixture producer compatible with WP7.
 2. **D2 - Database and migrations.** Repository interface, SQLite WAL store,
    constraints, indexes, migration/rollback checks, backup/restore and expiry.
 3. **D3 - Identity pipeline.** Exact native-ID and deterministic-key matching,
@@ -486,9 +486,9 @@ understanding, contracts, baseline evidence and experiment plan are complete.
 | **Accept** | p95 `search_local_pois` latency at 100k observations is at most 100 ms for `limit=10` on the declared laptop; response size and candidate bounds are always enforced |
 | **Accept** | MCP input and structured output validate for every fixture; invalid calls return typed errors with zero SQL/secret leakage |
 | **Accept** | Facade tests prove `max_results -> limit`, fixed domain, paired `anchor_lat/anchor_lng -> center`, `radius_meters -> radius_m`, and text-only `location`; generic hotel/attraction and standalone restaurant results pass current strict API validators, with string-valued `source`/`why` and no invented item IDs |
-| **Accept** | `provider_id=local-poi-mcp` health fixtures hide all three facades before the LLM when MCP handshake/schema fails and restore them only under P4's recovery policy |
+| **Accept** | `provider_id=local-poi-mcp` health fixtures hide all three facades before the LLM when MCP handshake/schema fails and restore them only under WP7's recovery policy |
 | **Accept** | Replaying local MCP output into the sink returns `SELF_INGEST_FORBIDDEN` and leaves entity/source/recall counts and `last_seen_at` unchanged |
-| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, P4 excludes all three local facades from every itinerary catalog |
+| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, WP7 excludes all three local facades from every itinerary catalog |
 | **Stretch** | PostgreSQL repository adapter with the same conformance suite |
 | **Stretch** | Human review UI for ambiguous merge/split decisions |
 

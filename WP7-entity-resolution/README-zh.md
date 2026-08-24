@@ -1,4 +1,4 @@
-# P4 · 可用性感知的多来源 POI 召回与实体解析
+# WP7 · 可用性感知的多来源 POI 召回与实体解析
 
 **简体中文** | [English](README.md)
 
@@ -99,13 +99,13 @@ physical provider。被正式评测的 live retrieval 与实体解析 corpus 则
 本项目只拥有 **单次请求、内存/batch-local** matching。它不创建数据库、不
 分配跨请求持久 canonical POI ID，也不暴露 MCP server。下游 local-POI MCP
 项目独占 persistence、migrations、跨召回 upsert/identity 与 search。该项目
-从 P4 接收的唯一 ingestion contract 是 `POIObservationBatchV1`。
+从 WP7 接收的唯一 ingestion contract 是 `POIObservationBatchV1`。
 
-P1 接收已经 scoped 的 tool catalog，并且只能保持或缩小它；参见
-[LLM 服务管理契约](../P1-llm-service-management/README-zh.md)。P8 可以观察
-health/scope/retrieval，但仅限 P8 trace context active 时，P4 通过
+WP5 接收已经 scoped 的 tool catalog，并且只能保持或缩小它；参见
+[LLM 服务管理契约](../WP5-llm-service-management/README-zh.md)。WP8 可以观察
+health/scope/retrieval，但仅限 WP8 trace context active 时，WP7 通过
 `TraceEventSinkV1` 发出冻结的 sanitized `tool_scope`/`tool_health` metadata；
-P8 把它映射到既有 node/tool lifecycle event，且不得改变 policy。
+WP8 把它映射到既有 node/tool lifecycle event，且不得改变 policy。
 
 ## Availability 模型
 
@@ -229,16 +229,16 @@ Configuration evidence 以及 auth/配额失败挂在 `account_id` 上并向下�
 
 `tools` 必须是按 domain/tags 与 request allowlist 做 registry resolve 后的子集。
 任何 `down` 或 `misconfigured` tool 均不得出现。同一个 catalog 决定
-restaurant/generic planning 的最大工具集和 base dispatch allowlist。P1 接收完整
+restaurant/generic planning 的最大工具集和 base dispatch allowlist。WP5 接收完整
 catalog，而非仅接收 ID，并可创建只含严格子集、工具名可逆映射的 provider-specific
 `LLMToolProjectionV1`。完全相同的 projection 驱动 outbound prompt/SDK definition
-和第二层 dispatch membership check；父 catalog 仍是 health authority。因此 P1
-和模型都不能扩张 P4 的 eligible set。
+和第二层 dispatch membership check；父 catalog 仍是 health authority。因此 WP5
+和模型都不能扩张 WP7 的 eligible set。
 
-Core policy 在 health 方面把 P3 的三个 `provider_id=local-poi-mcp` facade 当作
+Core policy 在 health 方面把 WP6 的三个 `provider_id=local-poi-mcp` facade 当作
 普通 dependency，同时再执行 execution-context gate。MCP handshake/schema probe
 成功后，它们可以进入 `standalone` request；即使健康，在 `itinerary` catalog 中
-三个 facade 仍全部以 `context_not_approved` 排除。这样无需让 P1 或 LLM 推断限制，
+三个 facade 仍全部以 `context_not_approved` 排除。这样无需让 WP5 或 LLM 推断限制，
 也不会修改现有 itinerary 链路。
 
 ## 输出契约 C — `POIObservationBatchV1`
@@ -248,7 +248,7 @@ Core policy 在 health 方面把 P3 的三个 `provider_id=local-poi-mcp` facade
 
 | 字段 | 类型与语义 |
 |---|---|
-| `schema_version` | 固定为与 P3 完全共享的 `poi-observation-batch/1.0` |
+| `schema_version` | 固定为与 WP6 完全共享的 `poi-observation-batch/1.0` |
 | `batch_id` | 此次单次 retrieval execution 的唯一 ID |
 | `request_id` | 来源逻辑请求 |
 | `captured_at` | ISO-8601 UTC batch 创建时间 |
@@ -256,7 +256,7 @@ Core policy 在 health 方面把 P3 的三个 `provider_id=local-poi-mcp` facade
 | `observations` | Matching 前的 normalized provider records |
 | `within_batch_links` | 只连接本 batch observations 的 pairwise links |
 | `provider_errors` | Typed per-provider diagnostics；不能因为另一 provider 成功就隐藏 error |
-| `extensions` | Namespaced additive data；P4 把 policy/source-run 与 batch-local clustering detail 放在这里 |
+| `extensions` | Namespaced additive data；WP7 把 policy/source-run 与 batch-local clustering detail 放在这里 |
 
 双方共享的最小 wire example 为：
 
@@ -301,7 +301,7 @@ Core policy 在 health 方面把 P3 的三个 `provider_id=local-poi-mcp` facade
 }
 ```
 
-Normative 顶层 wire shape 与 P3 ingestion shape 完全相同；禁止新增顶层字段。
+Normative 顶层 wire shape 与 WP6 ingestion shape 完全相同；禁止新增顶层字段。
 `extensions.p4_policy` 包含 `status`（`success`、`partial`、`empty` 或
 `failed`）、`execution_context`、`registry_version`、
 `health_snapshot_id`、`scoped_catalog_id`、warnings 与 `source_runs`。每个
@@ -324,14 +324,14 @@ source run 包含 `run_id`、`tool_name`、`provider_id`、`started_at`、
   source payload 的 `raw_payload_hash`；
 - `retention_class` 与可为 null 的 `expires_at`，执行 provider/data-sheet 的
   retention 决定；以及
-- `extensions`，P4 可在其中加入 `poi_type`、normalized name/aliases、详细
+- `extensions`，WP7 可在其中加入 `poi_type`、normalized name/aliases、详细
   address parts、hours、安全 description/snippet、source-run ID、
   normalized-field provenance 与 `untrusted_text_fields`。
 
 如果 provider rating 不是 0–5，`extensions.rating_normalization` 必须记录
 original value/scale 与 `normalization_policy_version`；无法合理映射时，共享
 `rating` 为 null。同样，映射后的 0–4 `price_level` 要在 extensions 中保留原始
-provider value 和 policy version。P3 导入完全相同的语义，且不比较 normalization
+provider value 和 policy version。WP6 导入完全相同的语义，且不比较 normalization
 未知的值。
 
 每个 `within_batch_links` 条目包含 `left_observation_id`、
@@ -339,7 +339,7 @@ provider value 和 policy version。P3 导入完全相同的语义，且不比�
 贡献 feature scores 与显式 conflicts。每个 `provider_errors` 条目包含
 `provider_id`、`tool_name`、code、retryability、`occurred_at` 与安全 detail。
 
-P4 的可选 cluster views 放在
+WP7 的可选 cluster views 放在
 `extensions.p4_entity_resolution = {match_groups, canonical_records}`。Match
 group 含 batch-local group ID 与 member observation IDs；canonical record 含
 batch-local entity ID、member IDs 与 value-plus-source fields，字段冲突必须
@@ -347,11 +347,11 @@ batch-local entity ID、member IDs 与 value-plus-source fields，字段冲突�
 不得包含 persistent `poi_id`。MCP 项目分配自己的 persistent ID，并可在后续
 batch 到达后修正 identity。
 
-交给 P3 的 handoff 只包含外部来源 capture。`provider_id=local-poi-mcp` 或
+交给 WP6 的 handoff 只包含外部来源 capture。`provider_id=local-poi-mcp` 或
 `local.*` tool 返回的结果是对同一数据库的读取，绝不能重新成为本 batch 的
-observation。一个推荐 request 同时使用外部与本地工具时，P4 产生只包含外部 source
-run 的独立 batch；本地 access 可以出现在有界 P8 trace metadata 中，但不重新写入。
-P3 也必须以 `SELF_INGEST_FORBIDDEN` 拒绝错误的自写回 batch。
+observation。一个推荐 request 同时使用外部与本地工具时，WP7 产生只包含外部 source
+run 的独立 batch；本地 access 可以出现在有界 WP8 trace metadata 中，但不重新写入。
+WP6 也必须以 `SELF_INGEST_FORBIDDEN` 拒绝错误的自写回 batch。
 
 ## 错误语义
 
@@ -464,15 +464,15 @@ pairs 不是独立样本。
    使用 fake clock 和确定性测试实现 cached snapshots。
 3. **D2 — Pre-planning tool scoping。** 将一个 `ScopedToolCatalogV1` 接入完整
    restaurant `TOOLS` 路径与 generic active-resolve 路径，并提供 final dispatch
-   guard 和 P1 handoff。
+   guard 和 WP5 handoff。
 4. **D3 — Availability 与 recovery harness。** 在无网络和无真实 sleep 下
    注入 credential loss、timeout、429、5xx、malformed response、stale snapshot、
    flapping 与 recovery。
 5. **D4 — Contracts 与 observation adapter。** 实现全部四种版本化 schema
-   与 additive registry fields。P4 与 P3 必须 import 同一个
+   与 additive registry fields。WP7 与 WP6 必须 import 同一个
    `POIObservationBatchV1` JSON Schema artifact：canonical hash 与
    `poi-observation-batch/1.0` 版本完全一致；同一份 checked-in JSON fixture
-   必须同时通过 P4 producer boundary 与 P3 consumer boundary 验证。
+   必须同时通过 WP7 producer boundary 与 WP6 consumer boundary 验证。
 6. **D5 — 餐厅解析 package。** 为冻结 Google Maps/Yelp batches 实现
    normalization、blocking、pair scoring、conflict-aware clustering 与 provenance。
 7. **D6 — Capture/score evaluator。** 交付两条命令、pooled qrels、baselines、
@@ -495,8 +495,8 @@ pairs 不是独立样本。
 | **验收** | 在满足 B³ 下限的同时，top-10 duplicate rate 相较最强适用 baseline 至少降低 40%；报告 over-merge rate |
 | **验收** | Capture/offline 报告包含 operational、pooled Recall@10/NDCG@10 与 outage metrics；只有提供独立 `AvailabilityLabelsV1` 时才包含 scoping confusion，并报告 labelled coverage，否则明确标 unavailable；proposed union/resolution 的 pooled NDCG 保持在 pilot 后冻结的、相对更好单 provider 的 non-inferiority margin 内 |
 | **验收** | 在声明机器上，100-tool replicated registry 的 scope construction p95 ≤10 ms；100 个 pre-normalized candidate pairs 的 matching+clustering p95 ≤100 ms |
-| **验收** | P4 与 P3 使用同一个 canonical `POIObservationBatchV1` JSON Schema/hash；一份共享 JSON fixture 同时通过 producer/consumer contract tests，malformed variants 在两端均失败，并且不输出 persistent/cross-request `poi_id` |
-| **验收** | 混合 external/local retrieval fixture 只向 P3 输出 external-only batch；handoff 中没有 `provider_id=local-poi-mcp` 或 `local.*` observation，防御性重放不改变 P3 状态 |
+| **验收** | WP7 与 WP6 使用同一个 canonical `POIObservationBatchV1` JSON Schema/hash；一份共享 JSON fixture 同时通过 producer/consumer contract tests，malformed variants 在两端均失败，并且不输出 persistent/cross-request `poi_id` |
+| **验收** | 混合 external/local retrieval fixture 只向 WP6 输出 external-only batch；handoff 中没有 `provider_id=local-poi-mcp` 或 `local.*` observation，防御性重放不改变 WP6 状态 |
 | **验收** | `pytest -m backend_unit` 确定性且无网络；live capture 绝不是 PR 必需条件 |
 | **拓展** | XHS note-to-venue linking，必须支持 `no_link` 并单独报告 recall@k/link precision |
 | **拓展** | Ditto 只替换 pair scorer，并在冻结 latency/memory budget 内提升 held-out F1 |
@@ -513,7 +513,7 @@ pairs 不是独立样本。
 | Interim Report | S1 w5–6 | 共同完成 architecture、baseline、contracts、health risks 与 scoping tests；初步代码可选 | 共同完成 corpus/evaluation plan、qrel units 与 provider-data plan；初步代码可选 |
 | Health core | S1 w7–10 | Provider IDs、state machine、cached probes/passive observations 与 fake clock | Snapshot loader、normalized observation schema 与初版 gold guide |
 | Integration | S1 w11–13 | Restaurant pre-planning + generic active-resolve integration；outage/recovery demo | 初始 neighbourhood labels、blocker 与 baseline adapters |
-| Resolution | S2 w1–5 | Dispatch race guard、policy hardening 与 P1/P8 event seams | 500+ pairs、pair scorer、clustering、provenance 与 B³ evaluator |
+| Resolution | S2 w1–5 | Dispatch race guard、policy hardening 与 WP5/WP8 event seams | 500+ pairs、pair scorer、clustering、provenance 与 B³ evaluator |
 | Evaluate | S2 w6–10 | Live capped capture、availability oracle/scoping、probe/latency 与 outage study | Pooled qrels、Recall/NDCG、duplicate study、CI 与 MCP contract tests |
 | Handover | S2 w11–13 | Operations/rollback guide 与 demo | Reproducibility package、data sheet、report 与 error taxonomy |
 

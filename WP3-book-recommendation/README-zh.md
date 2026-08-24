@@ -1,4 +1,4 @@
-# D3 · 面向 MetaRec 的 Hybrid 与多样化图书推荐
+# WP3 · 面向 MetaRec 的 Hybrid 与多样化图书推荐
 
 **简体中文** | [English](README.md)
 

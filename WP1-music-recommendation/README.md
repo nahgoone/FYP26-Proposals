@@ -1,4 +1,4 @@
-# D1 · Short- and Long-Term Music Recommendation for MetaRec
+# WP1 · Short- and Long-Term Music Recommendation for MetaRec
 
 [简体中文](README-zh.md) | **English**
 

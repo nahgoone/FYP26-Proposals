@@ -1,4 +1,4 @@
-# P1 · 多来源 LLM 服务管理层
+# WP5 · 多来源 LLM 服务管理层
 
 **简体中文** | [English](README.md)
 
@@ -101,12 +101,12 @@ Itinerary 抽取/修复、tool planning、gather action、通用意图/偏好分
 推荐生成均属于经过测试的 **never-cheap-route** 清单。第三个成本路由调用点
 属于 stretch，必须有独立 fixtures、标签和导师批准。
 
-P4 拥有 provider health 与 tool scoping。进入 `LLMRequestV1` 的工具必须是
-完整的 P4 `ScopedToolCatalogV1`，不得另造相似 schema。P1 可以派生
+WP7 拥有 provider health 与 tool scoping。进入 `LLMRequestV1` 的工具必须是
+完整的 WP7 `ScopedToolCatalogV1`，不得另造相似 schema。WP5 可以派生
 `LLMToolProjectionV1`，翻译工具名或删除所选 LLM 来源不支持的工具，但每个投影
 后的 source tool 都必须存在于原 catalog。完全相同的 projection 同时用于 outbound
 LLM definition、tool choice 校验与响应后的 dispatch guard；dispatch 还要检查父级
-P4 catalog。因此 P1 只能缩小 eligible set，绝不能恢复 P4 已排除的工具。P8 只观察
+WP7 catalog。因此 WP5 只能缩小 eligible set，绝不能恢复 WP7 已排除的工具。WP8 只观察
 其 trace adapter 定义的有界 metadata，不选择 provider、不重试，也不计费。
 
 ### 工具有两种形态，不是一种——设计 projection 之前先确认这点
@@ -126,7 +126,7 @@ MetaRec 并不是到处都在用 OpenAI function calling，这一点很多人会
   projection，对七个领域中的六个来说等于什么都没做。
 - `llm_service.py` 里的 `_GATHER_TUNABLE_PARAMS` 是对工具表面的**第二份**硬编码
   描述，和 `tool_registry.ToolSpec.input_schema`、以及 `agent_plan.SYSTEM_PROMPT`
-  的 `[可用工具]` 段落并列。同一批事实存了三份，正是 P4 的单一 catalog 想消除的
+  的 `[可用工具]` 段落并列。同一批事实存了三份，正是 WP7 的单一 catalog 想消除的
   drift；请在 Interim Report 里说明你的 projection 成为其中哪一份的来源。
 - 因此在 generic 路径上，"工具可见性"指的是**哪些名字出现在 prompt JSON 和那个
   成员列表里**，而不是哪些出现在 SDK 参数里。你的 invariant 测试也必须断言渲染
@@ -150,7 +150,7 @@ Registry 是配置，不是 secret storage。每个 `ProviderCapabilityV1` 条�
 | `transport_defaults` | connect/read deadline、速率/并发上限；managed path 的 SDK 内部重试设为 0 |
 | `price_table_version` | 冻结的价格表 ID 及各模型输入/输出价格；不得静默使用“今天价格” |
 | `data_policy_ref` | 已审核的数据保留、区域与条款说明；隐私等级不兼容的请求不得路由至此 |
-| `health_ref` | 当前 provider readiness 引用与观测时间；不替代 P4 的工具 health |
+| `health_ref` | 当前 provider readiness 引用与观测时间；不替代 WP7 的工具 health |
 
 至少两个不同的获批真实来源必须通过手动 capability smoke test。确定性 fake
 在无网络环境中实现所有声明的结果，是单元测试的事实来源。
@@ -176,7 +176,7 @@ provider 专用 wire 参数不得泄漏进该契约。
 | `routing_policy` | 是 | `{mode, baseline_route, cheap_route?, fallback_routes[], allowed_provider_ids[]}`；`mode` 为 `baseline` 或 `cheap_first` |
 | `budget` | 是 | `{deadline_ms, max_physical_attempts, max_input_tokens?, max_output_tokens, max_total_tokens?, max_cost_usd}`；数值均为正，deadline 为端到端 |
 | `pricing_snapshot_id` | 是 | 覆盖此请求所有 allowed provider/model route 的 manager-level snapshot |
-| `tools` | 否 | 完整 P4 `ScopedToolCatalogV1`，含 `catalog_id`、`health_snapshot_id`、`tools[]` 与 `excluded[]`；缺失表示无工具 |
+| `tools` | 否 | 完整 WP7 `ScopedToolCatalogV1`，含 `catalog_id`、`health_snapshot_id`、`tools[]` 与 `excluded[]`；缺失表示无工具 |
 | `tool_choice` | 否 | `none`、`auto`，或 `tools.tools` 中已有的一个原始工具名 |
 | `policy_context` | 是 | 注册 call-site producer 输出的白名单类型化事实 `{contains_itinerary_state, request_mode, safety_class, producer_id, context_version, produced_at_utc}`；不得从 prompt text 或模型输出推断 |
 | `trace_context` | 否 | 只含标识符的 `{trace_id?, parent_span_id?, correlation_id}` |
@@ -196,9 +196,9 @@ provider 专用 wire 参数不得泄漏进该契约。
 无效请求在任何物理调用前失败，成本为 0。若 forced tool 不在 scoped catalog
 中，错误为 `policy.invalid_tool_scope`，不得借此恢复该工具。
 
-对每个已选 LLM 来源，P1 记录内部 `LLMToolProjectionV1`：`projection_id`、父级
+对每个已选 LLM 来源，WP5 记录内部 `LLMToolProjectionV1`：`projection_id`、父级
 `catalog_id`/`health_snapshot_id`、`provider_id`，以及有序 `definitions[]`；每个
-definition 含 `source_tool_name`、outbound `llm_tool_name`、description，以及由 P4
+definition 含 `source_tool_name`、outbound `llm_tool_name`、description，以及由 WP7
 `input_schema` 投影出的 JSON `parameters`。Source name 必须是
 `ScopedToolCatalogV1.tools` 的严格子集，dotted-name restoration 必须还原原始名称。
 返回 tool call 只有同时属于 projection 且父 catalog 仍有效时才能 dispatch。
@@ -218,7 +218,7 @@ definition 含 `source_tool_name`、outbound `llm_tool_name`、description，以
 | `timing` | `{started_at_utc, completed_at_utc, total_latency_ms, deadline_ms}`；duration 使用 monotonic clock |
 | `degradation` | null，或 `{reason_code, from_route?, to_route?, released_fallback}` |
 | `error` | 成功时为 null；否则为含 code、class、retryability、安全 message detail 与 last attempt ID 的 `LLMErrorV1` |
-| `trace` | 只含 correlation IDs；P8 消费 emitted events，而不是原始 prompts/responses |
+| `trace` | 只含 correlation IDs；WP8 消费 emitted events，而不是原始 prompts/responses |
 
 `succeeded` 表示首选/批准路径给出的输出通过全部适用 gate。`degraded` 仍有
 有效的已发布输出，但使用了声明的 fallback，或首选路径已耗尽。`failed` 不得
@@ -279,7 +279,7 @@ deadline 和预计下次成本。兼容重试只能修改已测试 capability ru
   `record_response_usage(...)` 调用成为幂等操作，而不是重复计费。
 - **调用点：** 增加已审核的 `policy_tag`、response-contract ID 和最小类型化
   policy context；不得仅为了加入管理层而修改 prompt 或业务 schema。
-- **P4/P8：** 保持上述 scoped-tool 单向不变量；向 P8 发出稳定 metadata
+- **WP7/WP8：** 保持上述 scoped-tool 单向不变量；向 WP8 发出稳定 metadata
   events，但不暴露原始 prompt、secret 或 provider payload。
 
 同步和异步路径必须通过同一套 contract/fault matrix。Global kill switch 恢复
@@ -326,7 +326,7 @@ deadline 和预计下次成本。兼容重试只能修改已测试 capability ru
 - Fault tests 覆盖 timeout、connection reset、429/`Retry-After`、5xx、不支持
   参数、usage 缺失、malformed JSON、schema-valid 但语义错误 JSON、非法 tool
   call、provider outage 与恢复。
-- 运行一组 P4 排除工具的 tool-scope invariant corpus。每个 outbound request
+- 运行一组 WP7 排除工具的 tool-scope invariant corpus。每个 outbound request
   的工具集必须与输入相同或为严格子集，绝不能是超集。
 
 ## 可衡量成果
@@ -339,7 +339,7 @@ deadline 和预计下次成本。兼容重试只能修改已测试 capability ru
 | **验收** | 每个 fake 物理 SDK invocation 恰有一个 usage event，pre-call rejection 为零；汇总 token/cost 与 attempt records 完全一致 |
 | **验收** | 至少 500 次结构化 fixture 执行中，不发布 malformed、schema-invalid、semantic-invalid 或超出 scope 的工具结果；报告 binomial upper bound，不宣称普遍零风险 |
 | **验收** | 未知/高风险 tags，以及两个低风险 tag 的 itinerary-bearing 版本，在 100% contract tests 中走 baseline route |
-| **验收** | 正常、stale-health 与 outage fixtures 上，P4 scoped-tool invariant 的工具恢复次数为 0 |
+| **验收** | 正常、stale-health 与 outage fixtures 上，WP7 scoped-tool invariant 的工具恢复次数为 0 |
 | **验收** | 每个 enrolled site 均报告相对 current、always-cheap、always-baseline 的 paired quality–cost curve 与 CI；released quality 必须满足导师冻结的 non-inferiority margin。每站节省 25% 是方向性目标而非事后 pass rule；若全部系统/安全标准达成，诚实 null result 可接受 |
 | **验收** | 在声明的 fake-provider benchmark 上，gateway-only p95 overhead ≤10 ms；分别报告 accepted-cheap、retry、repair、escalation 的端到端 p50/p95 |
 | **拓展** | 在一个调用点使用 FrugalGPT-style learned correctness scorer 和 calibrated threshold 替代 heuristic acceptance policy |
@@ -377,7 +377,7 @@ effect size、CI、eligible-traffic coverage 与 price sensitivity。
   semantic labels 并分析 false accept。
 - **Provider drift 会改变 capability 与 price。** 每份报告冻结 registry 与
   price version；capability smoke test 不得在 PR CI 中隐式运行。
-- **工具可用性不是 LLM 决策。** P1 只消费 P4 catalog，并强制单调删除。
+- **工具可用性不是 LLM 决策。** WP5 只消费 WP7 catalog，并强制单调删除。
 - **日志可能泄漏私人文本。** Attempt event 默认只含 hash、size、contract
   status 与 usage，不含原始 messages 或 outputs。
 
@@ -393,7 +393,7 @@ labels、推断 provider 条款，或证明 retry/cost policy 合理。答辩重
 工作集中在一个自包含 LLM management module，以及对 `client.py`、
 `llm_compat.py`、`llm_usage.py` 和审核过的 call-site metadata 所做的向后兼容
 修改。不得改变推荐排序、provider-tool 选择、仅为改善实验而修改 prompts、
-itinerary logic 或 solver behavior。P4 负责 scope tools；P8 只观察 events。
+itinerary logic 或 solver behavior。WP7 负责 scope tools；WP8 只观察 events。
 参见[项目集合规则](../README-zh.md)。
 
 ## 阅读材料

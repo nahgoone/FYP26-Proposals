@@ -1,4 +1,4 @@
-# D4 · 面向 MetaRec 的约束感知商品推荐
+# WP4 · 面向 MetaRec 的约束感知商品推荐
 
 **简体中文** | [English](README.md)
 

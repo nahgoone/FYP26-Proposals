@@ -1,4 +1,4 @@
-# D3 · Hybrid and Diversity-Aware Book Recommendation for MetaRec
+# WP3 · Hybrid and Diversity-Aware Book Recommendation for MetaRec
 
 [简体中文](README-zh.md) | **English**
 

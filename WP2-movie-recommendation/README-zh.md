@@ -1,4 +1,4 @@
-# D2 · 面向 MetaRec 的冷启动 Hybrid 电影推荐
+# WP2 · 面向 MetaRec 的冷启动 Hybrid 电影推荐
 
 **简体中文** | [English](README.md)
 

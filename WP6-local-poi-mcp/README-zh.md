@@ -1,4 +1,4 @@
-# P3 · 本地 POI 记忆库与 MCP 检索服务
+# WP6 · 本地 POI 记忆库与 MCP 检索服务
 
 **简体中文** | [English](README.md)
 
@@ -7,7 +7,7 @@
 | **人数** | 3 人 |
 | **难度** | 较难（●●●●○） |
 | **可获得的能力** | 数据建模、实体解析、事务型存储、MCP 工具设计、智能体接入、检索评测 |
-| **上游输入** | P4 的 `POIObservationBatchV1`；导师同时提供固定样例生成器，因此本项目不必等待 P4 |
+| **上游输入** | WP7 的 `POIObservationBatchV1`；导师同时提供固定样例生成器，因此本项目不必等待 WP7 |
 | **核心指标** | 幂等写入、去重/合并质量、本地检索 NDCG@10、MCP 契约正确性与 p95 时延 |
 
 ## 背景与选题价值
@@ -46,14 +46,14 @@ MetaRec 已能从餐厅、酒店和景点工具返回地点候选。本项目在
 
 ## 范围与所有权边界
 
-- **P4 负责在线召回：** 服务测活、工具可见性、实时抓取、单批次规范化，以及
+- **WP7 负责在线召回：** 服务测活、工具可见性、实时抓取、单批次规范化，以及
   可选的批内实体关联。
-- **P3 负责持久化：** 数据库迁移、跨批次实体身份、upsert、合并审计、保留/
+- **WP6 负责持久化：** 数据库迁移、跨批次实体身份、upsert、合并审计、保留/
   删除策略和本地检索。
-- P4 给出的关联只能作为提示，不能直接视为真值。即便只拿到导师提供的原始合法
-  批次样例，P3 也必须能够独立完成持久化身份判断。
+- WP7 给出的关联只能作为提示，不能直接视为真值。即便只拿到导师提供的原始合法
+  批次样例，WP6 也必须能够独立完成持久化身份判断。
 - 核心实现是在独立仓库接口后的本地 SQLite WAL 数据库。PostgreSQL 适配为拓展
-  目标；不得仅为方便演示就把 P3 表混入 MetaRec 现有业务数据库。
+  目标；不得仅为方便演示就把 WP6 表混入 MetaRec 现有业务数据库。
 - 核心领域是 `restaurant`、`hotel` 和 `attraction`。Podcast、电影、音乐、图书
   与商品不是 POI，v1 写入器必须拒绝这些记录。
 
@@ -64,7 +64,7 @@ MetaRec 已能从餐厅、酒店和景点工具返回地点候选。本项目在
 
 ### 1. 写入输入：`POIObservationBatchV1`
 
-无论生产方是 P4 还是导师提供的样例适配器，P3 均接收以下边界：
+无论生产方是 WP7 还是导师提供的样例适配器，WP6 均接收以下边界：
 
 ```json
 {
@@ -119,11 +119,11 @@ payload hash 和保留类别。地址、坐标及原生 provider ID 允许为空
 原始自由文本画像。存储策略可以保留粗粒度位置/搜索签名，但在保留类别禁止时，
 不得保存原始 query。
 
-P4/P3 wire 中的 `rating` 只能为 null 或规范到 0–5 的数值。如果 provider 使用
-其他 scale，P4 要在 observation `extensions` 中记录 original value/scale 与
+WP7/WP6 wire 中的 `rating` 只能为 null 或规范到 0–5 的数值。如果 provider 使用
+其他 scale，WP7 要在 observation `extensions` 中记录 original value/scale 与
 `normalization_policy_version`；无法合理转换时，共享 `rating` 保持 null。
 `price_level` 只能为 null 或按冻结 mapping 得到的 0–4 整数，原始 provider 值保留在
-`extensions`。P3 不比较 normalization 未知的评分或价格。
+`extensions`。WP6 不比较 normalization 未知的评分或价格。
 
 ### 2. 写入输出：`POIIngestReceiptV1`
 
@@ -346,15 +346,15 @@ consistency/ranking/public projection 前融合/去重。Projection 采用以下
 | v1 无对应字段 | `open_hours_note`、`flavor_match`、`purpose_match` 均为 null，不得编造 |
 
 Local description 或留存 provider 文本不进入 LLM prompt，结果也不能伪装成 Google
-Maps/Yelp 数据。Core 中，当 `execution_context=itinerary` 时 P4 排除全部三个 local
+Maps/Yelp 数据。Core 中，当 `execution_context=itinerary` 时 WP7 排除全部三个 local
 facade；是否让 itinerary 使用由导师在验收后决定。Contract test 必须证明 generic 与
 standalone restaurant 输出均通过当前 strict API validator。
 
-三个 facade 都注册进 P4 health overlay。Probe 在有界 deadline 内检查 MCP transport
-handshake、`list_tools` 条目和冻结 schema hash。本地 server/schema 不可用时，P4 必须
+三个 facade 都注册进 WP7 health overlay。Probe 在有界 deadline 内检查 MCP transport
+handshake、`list_tools` 条目和冻结 schema hash。本地 server/schema 不可用时，WP7 必须
 在 LLM 看到工具前移除这些 facade；公网 provider 故障本身不能隐藏健康的本地工具。
 
-写入侧在 P4 完成 provider batch 规范化后，由 generic/restaurant graph 到 service
+写入侧在 WP7 完成 provider batch 规范化后，由 generic/restaurant graph 到 service
 的边界调用受 feature flag 控制的异步 `poi_observation_sink`。它不能放在同步
 ToolRegistry worker 内，因此不会延长 provider 的物理 timeout 或导致 provider 调用
 被重试。Sink 记录成功、空结果和失败 batch（失败 batch 的 observations 为空，
@@ -362,7 +362,7 @@ ToolRegistry worker 内，因此不会延长 provider 的物理 timeout 或导�
 `best_effort` 模式继续返回推荐并附类型化持久化 warning；仅用于评测的 `required`
 模式会显式失败以测试事务语义。任何请求都不得静默丢失。
 
-Sink 只接受 P4 的外部来源 observation。P4 必须产生单独的 external-only batch；sink
+Sink 只接受 WP7 的外部来源 observation。WP7 必须产生单独的 external-only batch；sink
 还要防御性拒绝任何 `provider_id=local-poi-mcp` 或 `tool_name` 以 `local.` 开头的
 observation，返回 `SELF_INGEST_FORBIDDEN`，且不得改变 entity/source/recall-membership
 行数或 `last_seen_at`。本地 MCP search 是读取已有 POI，不是新的 provider observation。
@@ -375,7 +375,7 @@ observation，返回 `SELF_INGEST_FORBIDDEN`，且不得改变 entity/source/rec
 ## 交付物
 
 1. **D1 - 契约包与数据说明书。** JSON Schema、示例、服务提供方字段保留矩阵、
-   威胁模型，以及与 P4 兼容的固定样例生成器。
+   威胁模型，以及与 WP7 兼容的固定样例生成器。
 2. **D2 - 数据库与迁移。** Repository 接口、SQLite WAL 实现、约束、索引、迁移/
    回滚检查、备份恢复与过期清理。
 3. **D3 - 身份解析流水线。** 原生 ID/确定性 key 精确匹配，名称/地址/坐标候选
@@ -440,9 +440,9 @@ Interim Report 是正式交付物，准备报告所需时间已经计入工作�
 | **验收** | 在 10 万条观察、`limit=10` 下，声明笔记本上的 `search_local_pois` p95 不超过 100 ms；始终执行返回大小与候选数上限 |
 | **验收** | 所有样例的 MCP 输入与 structured output 均通过校验；非法请求以类型化错误结束，且 SQL/secret 泄漏为零 |
 | **验收** | Facade test 证明 `max_results -> limit`、固定 domain、成对 `anchor_lat/anchor_lng -> center`、`radius_meters -> radius_m` 以及 text-only `location`；generic hotel/attraction 和 standalone restaurant 结果通过当前 strict API validator，`source`/`why` 为字符串且不虚构 item ID |
-| **验收** | `provider_id=local-poi-mcp` health fixture 在 MCP handshake/schema 失败时于 LLM 前隐藏三个 facade，并且只按 P4 recovery policy 恢复 |
+| **验收** | `provider_id=local-poi-mcp` health fixture 在 MCP handshake/schema 失败时于 LLM 前隐藏三个 facade，并且只按 WP7 recovery policy 恢复 |
 | **验收** | 将 local MCP 输出重放给 sink 时返回 `SELF_INGEST_FORBIDDEN`，entity/source/recall 行数与 `last_seen_at` 均不变 |
-| **验收** | 功能关闭时 MetaRec 输出不变；MCP 故障时能够 fallback 且无重试循环；功能开启时 P4 在每个 itinerary catalog 中排除全部三个 local facade |
+| **验收** | 功能关闭时 MetaRec 输出不变；MCP 故障时能够 fallback 且无重试循环；功能开启时 WP7 在每个 itinerary catalog 中排除全部三个 local facade |
 | **拓展** | 通过同一一致性测试的 PostgreSQL repository adapter |
 | **拓展** | 用于检查模棱两可 merge/split 的人工审核 UI |
 

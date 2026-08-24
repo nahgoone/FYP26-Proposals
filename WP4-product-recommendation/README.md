@@ -1,4 +1,4 @@
-# D4 · Constraint-Aware Product Recommendation for MetaRec
+# WP4 · Constraint-Aware Product Recommendation for MetaRec
 
 [简体中文](README-zh.md) | **English**
 

@@ -1,4 +1,4 @@
-# D1 · 面向 MetaRec 的长短期音乐推荐
+# WP1 · 面向 MetaRec 的长短期音乐推荐
 
 **简体中文** | [English](README.md)
 

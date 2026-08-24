@@ -1,4 +1,4 @@
-# P1 · Multi-Provider LLM Service Management Layer
+# WP5 · Multi-Provider LLM Service Management Layer
 
 [简体中文](README-zh.md) | **English**
 
@@ -118,14 +118,14 @@ general intent/preference analysis and final recommendation generation are on a
 tested **never-cheap-route** list. A third cost-routed site is stretch work and
 requires its own fixtures, labels and approval.
 
-P4 owns provider health and tool scoping. Any tools entering `LLMRequestV1` are
-the complete P4 `ScopedToolCatalogV1`, not a second look-alike schema. P1 may
+WP7 owns provider health and tool scoping. Any tools entering `LLMRequestV1` are
+the complete WP7 `ScopedToolCatalogV1`, not a second look-alike schema. WP5 may
 derive an `LLMToolProjectionV1` that translates names or removes a tool the
 selected LLM source cannot support, but every projected source tool must occur
 in the catalog. The exact projection drives the outbound LLM definitions, tool
 choice validation and the post-response dispatch guard; dispatch also checks
-the parent P4 catalog. P1 can therefore only shrink the eligible set and can
-never add back a tool P4 excluded. P8 may observe bounded metadata described by
+the parent WP7 catalog. WP5 can therefore only shrink the eligible set and can
+never add back a tool WP7 excluded. WP8 may observe bounded metadata described by
 its trace adapter; it does not choose providers, retry or charge usage.
 
 ### Two tool shapes, not one — check this before you design the projection
@@ -148,7 +148,7 @@ Consequences you should design for rather than discover late:
 - `_GATHER_TUNABLE_PARAMS` in `llm_service.py` is a second hardcoded description
   of the tool surface, parallel to `tool_registry.ToolSpec.input_schema` and to
   `agent_plan.SYSTEM_PROMPT`'s `[可用工具]` block. Three copies of the same facts
-  is exactly the drift P4's single catalog is meant to remove; say in your
+  is exactly the drift WP7's single catalog is meant to remove; say in your
   Interim Report which of them your projection becomes the source for.
 - "Tool visibility" on the generic path therefore means *which names appear in
   the prompt JSON and in that membership list*, not which appear in an SDK
@@ -173,7 +173,7 @@ entry has the following fields and is validated at startup:
 | `transport_defaults` | Connect/read deadline and rate/concurrency caps; SDK internal retry is zero on the managed path |
 | `price_table_version` | Frozen price-table identifier plus per-model input/output price; never silently uses today's price |
 | `data_policy_ref` | Reviewed retention/region/terms note; requests whose privacy class is incompatible are not routed here |
-| `health_ref` | Current provider-readiness reference and observation time; it is not a replacement for P4 tool health |
+| `health_ref` | Current provider-readiness reference and observation time; it is not a replacement for WP7 tool health |
 
 At least two different approved live sources must pass a manual capability
 smoke test. The deterministic fake implements every declared outcome without
@@ -202,7 +202,7 @@ leak into this contract.
 | `routing_policy` | yes | `{mode, baseline_route, cheap_route?, fallback_routes[], allowed_provider_ids[]}`; `mode` is `baseline` or `cheap_first` |
 | `budget` | yes | `{deadline_ms, max_physical_attempts, max_input_tokens?, max_output_tokens, max_total_tokens?, max_cost_usd}`; every value is positive and the deadline is end-to-end |
 | `pricing_snapshot_id` | yes | Manager-level snapshot that covers every allowed provider/model route for this request |
-| `tools` | no | The complete P4 `ScopedToolCatalogV1` with `catalog_id`, `health_snapshot_id`, `tools[]` and `excluded[]`; absence means no tools |
+| `tools` | no | The complete WP7 `ScopedToolCatalogV1` with `catalog_id`, `health_snapshot_id`, `tools[]` and `excluded[]`; absence means no tools |
 | `tool_choice` | no | `none`, `auto`, or one original tool name already present in `tools.tools` |
 | `policy_context` | yes | Allowlisted typed facts `{contains_itinerary_state, request_mode, safety_class, producer_id, context_version, produced_at_utc}` from a registered call-site producer; `request_mode` uses the existing `single_domain`/`multi_domain`/`itinerary`/`domain_error` vocabulary; never derived from prompt text or model output |
 | `trace_context` | no | `{trace_id?, parent_span_id?, correlation_id}` containing identifiers only |
@@ -223,10 +223,10 @@ Invalid requests fail before any physical attempt and cost zero. A forced tool
 not present in the scoped catalog is `policy.invalid_tool_scope`, not a reason
 to restore that tool.
 
-For each selected LLM source, P1 records an internal `LLMToolProjectionV1` with
+For each selected LLM source, WP5 records an internal `LLMToolProjectionV1` with
 `projection_id`, parent `catalog_id`/`health_snapshot_id`, `provider_id`, and
 ordered `definitions[]` entries containing `source_tool_name`, outbound
-`llm_tool_name`, description and JSON `parameters` projected from P4's
+`llm_tool_name`, description and JSON `parameters` projected from WP7's
 `input_schema`. Source names are a strict subset of `ScopedToolCatalogV1.tools`;
 the dotted-name restoration must return the original source name. A returned
 tool call passes only if it belongs to both the projection and its still-valid
@@ -247,7 +247,7 @@ parent catalog.
 | `timing` | `{started_at_utc, completed_at_utc, total_latency_ms, deadline_ms}`; monotonic time is used for duration |
 | `degradation` | Null or `{reason_code, from_route?, to_route?, released_fallback}` |
 | `error` | Null on success; otherwise one `LLMErrorV1` with code, class, retryability, message-safe detail and last attempt ID |
-| `trace` | Correlation IDs only; P8 consumes emitted events rather than raw prompts/responses |
+| `trace` | Correlation IDs only; WP8 consumes emitted events rather than raw prompts/responses |
 
 `succeeded` means the preferred/approved route produced an output that passed
 every applicable gate. `degraded` still has a valid released output but used a
@@ -317,8 +317,8 @@ typed gateway, for example `invoke_llm(request)` and
 - **Call sites:** add a reviewed `policy_tag`, response-contract ID and minimal
   typed policy context. Prompts and business schemas do not change merely to
   enroll in the service layer.
-- **P4/P8:** preserve the one-way scoped-tool invariant described above and
-  expose stable metadata events for P8 without raw prompts, secrets or provider
+- **WP7/WP8:** preserve the one-way scoped-tool invariant described above and
+  expose stable metadata events for WP8 without raw prompts, secrets or provider
   payloads.
 
 Sync and async paths must pass the same contract/fault matrix. The global kill
@@ -373,7 +373,7 @@ safe validation and accounting.
 - Fault tests cover timeout, connection reset, 429/`Retry-After`, 5xx,
   unsupported parameters, missing usage, malformed JSON, schema-valid but
   semantically wrong JSON, invalid tool calls, provider outage and recovery.
-- Run a tool-scope invariant corpus in which P4 excludes tools. Every outbound
+- Run a tool-scope invariant corpus in which WP7 excludes tools. Every outbound
   request must contain the same set or a strict subset, never a superset.
 
 ## Measurable outcomes
@@ -386,7 +386,7 @@ safe validation and accounting.
 | **Accept** | Exactly one usage event exists for every fake physical SDK invocation and none for a pre-call rejection; aggregate token/cost totals match the attempt records exactly |
 | **Accept** | On at least 500 structured fixture executions, no malformed, schema-invalid, semantically invalid or out-of-scope tool result is released; report the binomial upper bound rather than claiming universal zero risk |
 | **Accept** | Unknown/high-risk tags and itinerary-bearing versions of the two low-risk tags take the baseline route in 100% of contract tests |
-| **Accept** | The P4 scoped-tool invariant has zero reintroduced tools across normal, stale-health and outage fixtures |
+| **Accept** | The WP7 scoped-tool invariant has zero reintroduced tools across normal, stale-health and outage fixtures |
 | **Accept** | For each enrolled site, report the paired quality–cost curve and CI against current, always-cheap and always-baseline routes; released quality must satisfy the supervisor-frozen non-inferiority margin. A 25% per-site saving is the directional target, not a post-hoc pass rule; an honest null result is acceptable when every systems/safety criterion is met |
 | **Accept** | Gateway-only p95 overhead is at most 10 ms on the declared fake-provider benchmark; accepted-cheap, retry, repair and escalation end-to-end p50/p95 are reported separately |
 | **Stretch** | A FrugalGPT-style learned correctness scorer and calibrated threshold replaces the heuristic acceptance policy for one site |
@@ -427,7 +427,7 @@ The Interim Report is not extra work added on top of the schedule: S1 weeks
 - **Provider drift changes capability and price.** Registry and price versions
   are frozen in every report; capability smoke tests never run implicitly in
   PR CI.
-- **Tool availability is not an LLM decision.** P1 consumes P4's catalog and
+- **Tool availability is not an LLM decision.** WP5 consumes WP7's catalog and
   enforces monotonic removal.
 - **Logs can expose private text.** Attempt events contain hashes, sizes,
   contract status and usage by default, not raw messages or outputs.
@@ -445,7 +445,7 @@ Work is centred on a self-contained LLM management module plus backward-
 compatible changes to `client.py`, `llm_compat.py`, `llm_usage.py` and reviewed
 call-site metadata. Do not change recommendation ranking, provider-tool
 selection, prompts merely to improve the experiment, itinerary logic or solver
-behavior. P4 scopes tools; P8 observes events. See the
+behavior. WP7 scopes tools; WP8 observes events. See the
 [collection-wide rules](../README.md).
 
 ## Reading list

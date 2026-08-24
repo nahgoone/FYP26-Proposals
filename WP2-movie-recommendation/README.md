@@ -1,4 +1,4 @@
-# D2 · Hybrid Cold-Start Movie Recommendation for MetaRec
+# WP2 · Hybrid Cold-Start Movie Recommendation for MetaRec
 
 [简体中文](README-zh.md) | **English**
 

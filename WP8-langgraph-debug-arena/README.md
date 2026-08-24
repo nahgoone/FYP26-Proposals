@@ -1,4 +1,4 @@
-# P8 · LangGraph Recommendation Flow Visualisation in Debug Arena
+# WP8 · LangGraph Recommendation Flow Visualisation in Debug Arena
 
 [简体中文](README-zh.md) | **English**
 
@@ -196,7 +196,7 @@ it is supplied while the server feature is disabled, the server returns a typed
 |---|:---:|---|
 | `schema_version` | yes | Constant `graph-trace-config/1.0` |
 | `enabled` | yes | Must be true to request capture; it cannot override the server feature flag or administrator check |
-| `capture` | yes | All five keys are required; `child_events` is `none` or `tool_llm_metadata` (including the typed P1/P4 adapters below), and `state_diff` is `none` or `allowlisted_node_update` |
+| `capture` | yes | All five keys are required; `child_events` is `none` or `tool_llm_metadata` (including the typed WP5/WP7 adapters below), and `state_diff` is `none` or `allowlisted_node_update` |
 | `redaction_policy_id` | yes | One server-registered policy; a request cannot define or broaden an allowlist |
 | `limits` | yes | Positive requested limits; the server rejects values above the hard caps shown in the example and may apply lower deployment caps |
 | `retention_days` | yes | Integer 1–30; seven is the default and no request can extend the deployment maximum |
@@ -254,7 +254,7 @@ Normative rules:
   `tool_start`, `tool_end`, `llm_start`, `llm_end`, `error`, `policy_start`,
   `policy_end` or `trace_truncated`. `status` is `running`,
   `completed`, `error`, `cancelled` or `incomplete`. Policy events are bounded
-  typed P1/P4 adapter children, not synthetic LangGraph node visits.
+  typed WP5/WP7 adapter children, not synthetic LangGraph node visits.
 - `sequence` starts at 1 and is assigned atomically per trace in accepted-event
   order. It is a stable UI/polling cursor, not a claim that concurrent work is
   causally sequential. Causality comes from `run_id`/`parent_run_id` and graph
@@ -286,8 +286,8 @@ the graph root merely because their node parent was unavailable.
 | `graph_start` / `graph_end` | required | null | required; shared by the pair | null only for the root graph; nested graphs use the invoking node run | `graph` |
 | `node_start` / `node_end` | required | required; stable topology node ID | required; shared by the pair | required; the containing graph run | `graph_node` |
 | `tool_start` / `tool_end` | required | required; the triggering node ID | required child-span ID; shared by the pair | required; exactly the triggering node run | `tool` |
-| `llm_start` / `llm_end` | required | required; the triggering node ID | required child-span ID; shared by the pair | required; exactly the triggering node run | `llm` for callback-native calls, or `llm_attempt_adapter` for P1 physical attempts |
-| `policy_start` / `policy_end` | required | required; the triggering node ID | required child-span ID; shared by the pair | required; exactly the triggering node run | `policy`, or `tool_scope_adapter` for P4 scope decisions |
+| `llm_start` / `llm_end` | required | required; the triggering node ID | required child-span ID; shared by the pair | required; exactly the triggering node run | `llm` for callback-native calls, or `llm_attempt_adapter` for WP5 physical attempts |
+| `policy_start` / `policy_end` | required | required; the triggering node ID | required child-span ID; shared by the pair | required; exactly the triggering node run | `policy`, or `tool_scope_adapter` for WP7 scope decisions |
 | `error` | inherited from the failed lifecycle and required | null only for a graph-level failure; otherwise the failed/enclosing node ID | required; the same ID as the failed open lifecycle | inherited from that lifecycle; null only for a root-graph failure | the same allowed value as the failed lifecycle |
 | `trace_truncated` | root graph instance when known, otherwise null | null | null; this is a collector marker, not a lifecycle span | null | `trace_system` |
 
@@ -314,7 +314,7 @@ policy produced the visible data.
 
 - `llm_attempt` is null or `{request_id, attempt_id, provider_id, model_id,
   policy_leg, outcome, validation_status, total_tokens, cost_usd,
-  pricing_snapshot_id, provider_price_table_version}`. It occurs on P1-adapted
+  pricing_snapshot_id, provider_price_table_version}`. It occurs on WP5-adapted
   `llm_start`/`llm_end`; start-only values are null.
 - `tool_scope` is null or `{catalog_id, health_snapshot_id, policy_version,
   eligible_tool_names, excluded:[{name, reason_code}]}`. Names/reasons are
@@ -492,14 +492,14 @@ silent approximation in the core diff.
    that maps graph, chain/node, tool and LLM lifecycle callbacks into
    `GraphRunEventV1`. A `ContextVar` may carry correlation as a backup, but
    explicit `RunnableConfig` propagation is the source of truth.
-   A small `TraceEventSinkV1` also accepts already typed metadata from P1 and
-   P4 while a trace context is active. P1 physical-attempt start/end maps to
-   `llm_start`/`llm_end` with `runnable_type=llm_attempt_adapter`; P4 scope
+   A small `TraceEventSinkV1` also accepts already typed metadata from WP5 and
+   WP7 while a trace context is active. WP5 physical-attempt start/end maps to
+   `llm_start`/`llm_end` with `runnable_type=llm_attempt_adapter`; WP7 scope
    decision start/end maps to `policy_start`/`policy_end` with
    `runnable_type=tool_scope_adapter`; normal provider retrieval remains
    `tool_start`/`tool_end` and may add `tool_health`. Adapter events use the
-   current graph/node run as parent. P1/P4 own the decision and source schema;
-   P8 only validates, bounds, redacts, sequences, stores and displays it. The
+   current graph/node run as parent. WP5/WP7 own the decision and source schema;
+   WP8 only validates, bounds, redacts, sequences, stores and displays it. The
    sink is a no-op when tracing is off and cannot synchronously influence the
    source operation.
 3. **Single invocation helper.** Introduce one helper that merges the collector

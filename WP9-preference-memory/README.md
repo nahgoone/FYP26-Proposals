@@ -1,4 +1,4 @@
-# P6 · Temporal, Conflict-Aware Preference Memory
+# WP9 · Temporal, Conflict-Aware Preference Memory
 
 [简体中文](README-zh.md) | **English**
 

@@ -1,4 +1,4 @@
-# P4 · Availability-Aware Multi-Provider POI Retrieval and Entity Resolution
+# WP7 · Availability-Aware Multi-Provider POI Retrieval and Entity Resolution
 
 [简体中文](README-zh.md) | **English**
 
@@ -121,10 +121,10 @@ POI ID, and does not expose an MCP server. The downstream local-POI MCP project
 owns persistence, migrations, cross-recall upsert/identity and search. Its only
 ingestion contract from this project is `POIObservationBatchV1`.
 
-P1 receives the already scoped tool catalog and may only preserve or shrink it;
-see the [LLM service management contract](../P1-llm-service-management/README.md).
-When a P8 trace context is active, P4 emits only its frozen sanitized
-`tool_scope`/`tool_health` metadata through P8's `TraceEventSinkV1`; P8 maps it
+WP5 receives the already scoped tool catalog and may only preserve or shrink it;
+see the [LLM service management contract](../WP5-llm-service-management/README.md).
+When a WP8 trace context is active, WP7 emits only its frozen sanitized
+`tool_scope`/`tool_health` metadata through WP8's `TraceEventSinkV1`; WP8 maps it
 to existing node/tool lifecycle events and cannot change the policy.
 
 ## Availability model
@@ -257,19 +257,19 @@ recovery.
 
 `tools` must be a subset of registry resolution by domain/tags and the request
 allowlist. No `down` or `misconfigured` tool may appear. The same catalog drives
-the restaurant/generic planning maximum and the base dispatch allowlist. P1
+the restaurant/generic planning maximum and the base dispatch allowlist. WP5
 receives the complete catalog, not only its ID, and may create a provider-specific
 `LLMToolProjectionV1` containing a strict subset with reversible tool-name
 translations. That exact projection drives the outbound prompt/SDK definitions
 and a second dispatch membership check; the parent catalog remains the health
-authority. Thus neither P1 nor a model can expand P4's eligible set.
+authority. Thus neither WP5 nor a model can expand WP7's eligible set.
 
-Core policy treats P3's three `provider_id=local-poi-mcp` facades like any
+Core policy treats WP6's three `provider_id=local-poi-mcp` facades like any
 other dependency for health, but also applies an execution-context gate. They
 may be eligible for `standalone` requests after a successful MCP
 handshake/schema probe; all three are excluded from an `itinerary` catalog with
 reason `context_not_approved`, even while healthy. This protects the existing
-itinerary path without teaching P1 or the LLM to infer the restriction.
+itinerary path without teaching WP5 or the LLM to infer the restriction.
 
 ## Output contract C — `POIObservationBatchV1`
 
@@ -278,7 +278,7 @@ versioned; missing provider fields remain null.
 
 | Field | Type and semantics |
 |---|---|
-| `schema_version` | Constant `poi-observation-batch/1.0`, exactly shared with P3 |
+| `schema_version` | Constant `poi-observation-batch/1.0`, exactly shared with WP6 |
 | `batch_id` | Unique ID for this one retrieval execution |
 | `request_id` | Source logical request |
 | `captured_at` | ISO-8601 UTC batch creation time |
@@ -286,7 +286,7 @@ versioned; missing provider fields remain null.
 | `observations` | Normalized provider records before matching |
 | `within_batch_links` | Pairwise links between observations from this batch only |
 | `provider_errors` | Typed per-provider diagnostics; an error never disappears because another provider succeeded |
-| `extensions` | Namespaced additive data; P4 places policy/source-run and batch-local clustering detail here |
+| `extensions` | Namespaced additive data; WP7 places policy/source-run and batch-local clustering detail here |
 
 The shared minimal wire example is:
 
@@ -331,7 +331,7 @@ The shared minimal wire example is:
 }
 ```
 
-The normative top-level wire shape is exactly the P3 ingestion shape; additional
+The normative top-level wire shape is exactly the WP6 ingestion shape; additional
 top-level fields are forbidden. `extensions.p4_policy` contains `status`
 (`success`, `partial`, `empty`, or `failed`), `execution_context`, `registry_version`,
 `health_snapshot_id`, `scoped_catalog_id`, warnings and `source_runs`. Each
@@ -355,7 +355,7 @@ Each observation contains:
   and `raw_payload_hash` for the retained or non-retained source payload;
 - `retention_class` and nullable `expires_at`, enforcing the provider/data-sheet
   retention decision; and
-- `extensions`, where P4 may place `poi_type`, normalized name/aliases, detailed
+- `extensions`, where WP7 may place `poi_type`, normalized name/aliases, detailed
   address parts, hours, safe description/snippet, source-run ID,
   normalized-field provenance and `untrusted_text_fields`.
 
@@ -363,7 +363,7 @@ If a provider's rating is not already 0–5, `extensions.rating_normalization`
 must record original value/scale and `normalization_policy_version`; without a
 justified mapping the shared `rating` is null. Likewise, a mapped 0–4
 `price_level` records the original provider value and policy version in
-extensions. P3 imports these exact semantics and never compares an unknown
+extensions. WP6 imports these exact semantics and never compares an unknown
 normalization.
 
 Each `within_batch_links` entry contains `left_observation_id`,
@@ -372,7 +372,7 @@ contributing feature scores and explicit conflicts. Each `provider_errors`
 entry contains `provider_id`, `tool_name`, code, retryability, `occurred_at` and
 safe detail.
 
-P4's optional cluster views live under
+WP7's optional cluster views live under
 `extensions.p4_entity_resolution = {match_groups, canonical_records}`. A match
 group has a batch-local group ID and member observation IDs. A canonical record
 has a batch-local entity ID, member IDs and value-plus-source fields; conflicts
@@ -380,12 +380,12 @@ are preserved rather than silently averaged. Neither identifier is a durable
 POI identity, and no observation contains a persistent `poi_id`. The MCP project
 assigns its own persistent ID and may revise identity as later batches arrive.
 
-The P3 handoff is external-source capture only. Results returned by
+The WP6 handoff is external-source capture only. Results returned by
 `provider_id=local-poi-mcp` or a `local.*` tool are reads from the same database
 and never become observations in this batch. If one recommendation request uses
-both external and local tools, P4 emits a separate batch containing only the
-external source runs; the local access may appear in bounded P8 trace metadata
-but is not re-ingested. P3 also rejects a malformed self-ingest batch with
+both external and local tools, WP7 emits a separate batch containing only the
+external source runs; the local access may appear in bounded WP8 trace metadata
+but is not re-ingested. WP6 also rejects a malformed self-ingest batch with
 `SELF_INGEST_FORBIDDEN`.
 
 ## Error semantics
@@ -507,15 +507,15 @@ pairs from one entity are not independent samples.
    machine. Implement cached snapshots with fake clock and deterministic tests.
 3. **D2 — Pre-planning tool scoping.** Integrate one `ScopedToolCatalogV1` into
    the full restaurant `TOOLS` path and the generic active-resolve path, with a
-   final dispatch guard and P1 handoff.
+   final dispatch guard and WP5 handoff.
 4. **D3 — Availability and recovery harness.** Inject credential loss, timeout,
    429, 5xx, malformed responses, stale snapshots, flapping and recovery
    without network or real sleeps.
 5. **D4 — Contracts and observation adapter.** Implement all four versioned
-   schemas and additive registry fields. P4 and P3 must import the same
+   schemas and additive registry fields. WP7 and WP6 must import the same
    `POIObservationBatchV1` JSON Schema artifact: its canonical hash and
    `poi-observation-batch/1.0` version match, and the same checked-in JSON fixture
-   must validate at the P4 producer boundary and P3 consumer boundary.
+   must validate at the WP7 producer boundary and WP6 consumer boundary.
 6. **D5 — Restaurant resolution package.** Deliver normalization, blocking,
    pair scoring, conflict-aware clustering and provenance for frozen Google
    Maps/Yelp batches.
@@ -540,8 +540,8 @@ pairs from one entity are not independent samples.
 | **Accept** | Top-10 duplicate rate falls by at least 40% versus the strongest applicable baseline while the B³ floors hold; over-merge rate is reported |
 | **Accept** | The capture/offline report includes operational, pooled Recall@10/NDCG@10 and outage metrics. It includes scoping confusion only for independent `AvailabilityLabelsV1`, reports labelled coverage, and otherwise marks it unavailable. The proposed union/resolution result remains within the pilot-frozen pooled-NDCG non-inferiority margin of the better single provider |
 | **Accept** | Scope construction p95 ≤10 ms for a 100-tool replicated registry, and matching-plus-clustering p95 ≤100 ms for 100 pre-normalized candidate pairs on the declared machine |
-| **Accept** | P4 and P3 use the same canonical `POIObservationBatchV1` JSON Schema/hash; one shared JSON fixture passes both producer and consumer contract tests, malformed variants fail both, and no persistent/cross-request `poi_id` is emitted |
-| **Accept** | A mixed external/local retrieval fixture emits an external-only P3 batch; no `provider_id=local-poi-mcp` or `local.*` observation crosses the handoff, and a defensive replay leaves P3 state unchanged |
+| **Accept** | WP7 and WP6 use the same canonical `POIObservationBatchV1` JSON Schema/hash; one shared JSON fixture passes both producer and consumer contract tests, malformed variants fail both, and no persistent/cross-request `poi_id` is emitted |
+| **Accept** | A mixed external/local retrieval fixture emits an external-only WP6 batch; no `provider_id=local-poi-mcp` or `local.*` observation crosses the handoff, and a defensive replay leaves WP6 state unchanged |
 | **Accept** | `pytest -m backend_unit` is deterministic and network-free; live capture is never a PR requirement |
 | **Stretch** | XHS note-to-venue linking with a required `no_link` outcome and separate recall@k/link-precision report |
 | **Stretch** | Ditto replaces only the pair scorer and improves held-out F1 within a frozen latency/memory budget |
@@ -559,7 +559,7 @@ the locked test.
 | Interim Report | S1 w5–6 | Joint architecture, baseline, contracts, health risks and scoping tests; preliminary code optional | Joint corpus/evaluation plan, qrel units and provider-data plan; preliminary code optional |
 | Health core | S1 w7–10 | Provider IDs, state machine, cached probes/passive observations and fake clock | Snapshot loader, normalized observation schema and initial gold guide |
 | Integration | S1 w11–13 | Restaurant pre-planning + generic active-resolve integration; outage/recovery demo | Initial neighbourhood labels, blocker and baseline adapters |
-| Resolution | S2 w1–5 | Dispatch race guard, policy hardening and P1/P8 event seams | 500+ pairs, pair scorer, clustering, provenance and B³ evaluator |
+| Resolution | S2 w1–5 | Dispatch race guard, policy hardening and WP5/WP8 event seams | 500+ pairs, pair scorer, clustering, provenance and B³ evaluator |
 | Evaluate | S2 w6–10 | Live capped capture, availability oracle/scoping, probe/latency and outage study | Pooled qrels, Recall/NDCG, duplicate study, CIs and MCP contract tests |
 | Handover | S2 w11–13 | Operations/rollback guide and demo | Reproducibility package, data sheet, report and error taxonomy |
 

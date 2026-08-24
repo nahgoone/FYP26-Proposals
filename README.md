@@ -16,16 +16,16 @@ and finish with a demonstrable component rather than an isolated notebook.
 
 | ID | Project | People | Main learning outcome |
 |---|---|:---:|---|
-| [P1](P1-llm-service-management/README.md) | Multi-provider LLM Service Management Layer | 2 | provider adaptation, budgets, structured-output validation, bounded retry and usage accounting |
-| [P3](P3-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 3 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
-| [P4](P4-entity-resolution/README.md) | Availability-aware POI Retrieval and Entity Resolution | 2 | provider health, pre-LLM tool scoping, within-run normalization and real-API evaluation |
-| [P6](P6-preference-memory/README.md) | Confirmed, Temporal Preference Memory | 3 | fact lifecycle, conflict/forget semantics, query-aware retrieval and recommendation evaluation |
-| [P8](P8-langgraph-debug-arena/README.md) | LangGraph Recommendation Trace in Debug Arena | 2 | event instrumentation, nested graph traces, redaction and interactive debugging |
-| [P9](P9-podcast-recommendation/README.md) | Podcast Recommendation as a New Domain | 1 | end-to-end domain extension, provider fusion, identity and ranking |
-| [D1](D1-music-recommendation/README.md) | Session-aware Music Recommendation | 1 | sequential recommendation and short-/long-term preference fusion |
-| [D2](D2-movie-recommendation/README.md) | Cold-start Hybrid Movie/TV Recommendation | 1 | collaborative/content hybrid ranking and cold-start evaluation |
-| [D3](D3-book-recommendation/README.md) | Cold-start and Diverse Book Recommendation | 1 | identity, hybrid ranking and accuracy-diversity trade-offs |
-| [D4](D4-product-recommendation/README.md) | Constraint-aware Product Recommendation | 1 | complex-query ranking, hard constraints and explainability |
+| [WP0](WP0-podcast-recommendation/README.md) | Podcast Recommendation as a New Domain | 1 | end-to-end domain extension, provider fusion, identity and ranking |
+| [WP1](WP1-music-recommendation/README.md) | Session-aware Music Recommendation | 1 | sequential recommendation and short-/long-term preference fusion |
+| [WP2](WP2-movie-recommendation/README.md) | Cold-start Hybrid Movie/TV Recommendation | 1 | collaborative/content hybrid ranking and cold-start evaluation |
+| [WP3](WP3-book-recommendation/README.md) | Cold-start and Diverse Book Recommendation | 1 | identity, hybrid ranking and accuracy-diversity trade-offs |
+| [WP4](WP4-product-recommendation/README.md) | Constraint-aware Product Recommendation | 1 | complex-query ranking, hard constraints and explainability |
+| [WP5](WP5-llm-service-management/README.md) | Multi-provider LLM Service Management Layer | 2 | provider adaptation, budgets, structured-output validation, bounded retry and usage accounting |
+| [WP6](WP6-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 3 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
+| [WP7](WP7-entity-resolution/README.md) | Availability-aware POI Retrieval and Entity Resolution | 2 | provider health, pre-LLM tool scoping, within-run normalization and real-API evaluation |
+| [WP8](WP8-langgraph-debug-arena/README.md) | LangGraph Recommendation Trace in Debug Arena | 2 | event instrumentation, nested graph traces, redaction and interactive debugging |
+| [WP9](WP9-preference-memory/README.md) | Confirmed, Temporal Preference Memory | 3 | fact lifecycle, conflict/forget semantics, query-aware retrieval and recommendation evaluation |
 
 **Total planned capacity:** 17 students. Each folder contains a standalone
 English proposal and a separate Simplified Chinese version.
@@ -35,15 +35,15 @@ English proposal and a separate Simplified Chinese version.
 - Former P1 and P10, plus the reusable fixture/replay portion of P2, are now one
   two-person LLM management project. The former general quality-harness project
   is no longer a separate student dependency.
-- P4 now owns online POI provider health, dynamic tool visibility and single-run
+- WP7 now owns online POI provider health, dynamic tool visibility and single-run
   normalization/entity resolution. It does not own a persistent database.
-- P3 is a new three-person project and exclusively owns permitted cross-run POI
+- WP6 is a new three-person project and exclusively owns permitted cross-run POI
   persistence, de-duplication, provenance and the local MCP search service.
-- P6 remains a three-person project, but its papers now have explicit roles:
+- WP9 remains a three-person project, but its papers now have explicit roles:
   LaMP contributes retrieval ideas, MemGPT only bounded-memory architecture
   ideas, and LoCoMo evaluation/data-construction ideas. The project does not
   claim that all three are directly deployable methods.
-- P8 now captures and visualizes real LangGraph recommendation-chain events in
+- WP8 now captures and visualizes real LangGraph recommendation-chain events in
   the existing Debug Arena rather than building a generic trace viewer.
 - Podcast remains the additional domain extension. The four already executable
   non-POI domains—music, movie/TV, book and product—are split into one-person
@@ -54,38 +54,38 @@ English proposal and a separate Simplified Chinese version.
 ## Shared integration contracts and ownership
 
 ```text
-online POI tools -> P4 health/scope + batch normalization
+online POI tools -> WP7 health/scope + batch normalization
                                   |
                                   v  POIObservationBatchV1
-                        P3 persistent POI store -> MCP local POI search
+                        WP6 persistent POI store -> MCP local POI search
 
-all LLM call sites -> P1 request/result manager -> P8 observes sanitized events
+all LLM call sites -> WP5 request/result manager -> WP8 observes sanitized events
 
-generic domain tools -> existing normalize/dedup baseline -> D1/D2/D3/D4 ranker seam
+generic domain tools -> existing normalize/dedup baseline -> WP1/WP2/WP3/WP4 ranker seam
 
-confirmed user facts -> P6 retrieval -> structured preference patch + rendered context
+confirmed user facts -> WP9 retrieval -> structured preference patch + rendered context
 ```
 
 The arrows are versioned interfaces, not semester-to-semester blocking
 dependencies. Every consumer must ship a fixture producer or adapter so it can
 be developed and assessed independently.
 
-- **P1 owns** LLM provider/model routing, attempt budgets, cost decisions,
+- **WP5 owns** LLM provider/model routing, attempt budgets, cost decisions,
   structured-response validation and exactly-once usage records. It receives
-  P4's complete base catalog and owns only a provider-specific, monotonically
+  WP7's complete base catalog and owns only a provider-specific, monotonically
   smaller `LLMToolProjectionV1`; that projection is the exact set sent to the
   LLM and checked again at dispatch.
-- **P4 owns** provider health overlays and the maximum eligible tool catalog
-  before LLM-specific capability projection. P1 cannot restore anything P4
-  excluded. P4's `POIObservationBatchV1` is stateless output and does not
+- **WP7 owns** provider health overlays and the maximum eligible tool catalog
+  before LLM-specific capability projection. WP5 cannot restore anything WP7
+  excluded. WP7's `POIObservationBatchV1` is stateless output and does not
   create cross-run canonical IDs.
-- **P3 owns** cross-run POI upsert, stable local identity, source retention,
-  merge audit and MCP retrieval. P4-provided links are hints, not database truth.
-- **P8 owns** observation and presentation only. Instrumentation must not execute
+- **WP6 owns** cross-run POI upsert, stable local identity, source retention,
+  merge audit and MCP retrieval. WP7-provided links are hints, not database truth.
+- **WP8 owns** observation and presentation only. Instrumentation must not execute
   a graph, tool or LLM call twice and must not alter recommendation output.
-- **P6 owns** preference-fact confirmation, update/delete audit and retrieval.
+- **WP9 owns** preference-fact confirmation, update/delete audit and retrieval.
   Current-request constraints always override remembered preferences.
-- **D1–D4 own** only their domain-specific ranker/data/evaluator. The shared
+- **WP1–WP4 own** only their domain-specific ranker/data/evaluator. The shared
   feature-flagged ranker hook is after existing normalization/de-duplication and
   before top-k selection. With the flag off, the current generic output is the
   baseline and remains unchanged.
@@ -110,7 +110,7 @@ names rarely do, and confirming them *is* part of the Interim Report.
 | Restaurant tool planning | `agent/agent_plan.py` (`SYSTEM_PROMPT` + `TOOLS`), invoked from `graphs/restaurant_graph.py`; post-plan allowlist is `_allowed_tools` |
 | Generic candidate gathering | `graphs/generic_graph.py` — `build_generic_domain_graph`, `run_generic_domain_graph`, adapters in `GenericGraphAdapters` |
 | Provider record → internal item | `graphs/generic_graph.py` — `normalize_tool_items`, `_item` |
-| Dedup / merge / rank (the D1–D4 seam) | `graphs/generic_graph.py` — `_same_recommendation`, `_merge_recommendation_items`, `_rank_items`; applied as `state["items"] = _rank_items(items)[:10]` |
+| Dedup / merge / rank (the WP1–WP4 seam) | `graphs/generic_graph.py` — `_same_recommendation`, `_merge_recommendation_items`, `_rank_items`; applied as `state["items"] = _rank_items(items)[:10]` |
 | Tool call parameters | `graphs/generic_graph.py` — `_parameters_for_tool` |
 | Graph entry points | `graphs/request_orchestrator.py`, `routing_graph.py`, `task_graph.py`, `generic_graph.py`, `restaurant_graph.py` — all run via `await graph.ainvoke(...)` |
 | Debug Arena | backend `internal/debug/router.py`; frontend `MetaRec-ui/src/ui/DebugArena.tsx` |
@@ -119,7 +119,7 @@ names rarely do, and confirming them *is* part of the Interim Report.
 | Domain detection keywords | `langgraph_metarec/nodes/domain.py` — `DOMAIN_KEYWORDS` (7 domains) |
 | Public response models | `main.py` — `RecommendationItemAPI`, `RestaurantAPI` (both `extra="forbid"`); internal shapes are `service.py` `RecommendationItem` and `Restaurant` |
 | Result feedback (no item id) | `internal/feedback/router.py` — `FeedbackCreateAPI` |
-| **Item-level interactions (the D1–D4 history seam)** | `internal/item_interactions/router.py`; store `business_repositories.PostgresItemInteractionRepository` (`list_for_user` is your read path); projection `business_models.to_interaction_v1`; UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`; tests `tests/test_item_interactions_*.py` |
+| **Item-level interactions (the WP1–WP4 history seam)** | `internal/item_interactions/router.py`; store `business_repositories.PostgresItemInteractionRepository` (`list_for_user` is your read path); projection `business_models.to_interaction_v1`; UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`; tests `tests/test_item_interactions_*.py` |
 
 ### Five facts about the current system that surprise people
 
@@ -191,7 +191,7 @@ cd ../MetaRec-ui && npm test
 Both suites green on your pinned commit is your baseline evidence. If they are
 not green, stop and report it — do not build on a broken base. The
 `runtime_contract` suite needs `DATABASE_URL` (Postgres); it is fine to leave
-it to CI unless your project touches persistence (P3, P6, D1–D4 interactions).
+it to CI unless your project touches persistence (WP6, WP9, WP1–WP4 interactions).
 
 ### Step 4 — Run the product once (day 2–3)
 
@@ -218,13 +218,13 @@ project's equivalent. First moves per project:
 
 | Project | Your first baseline command targets |
 |---|---|
-| P1 | Count physical HTTP attempts vs `record_response_usage` calls for one scripted request (`LLM_SDK_MAX_RETRIES` gap) |
-| P3 | Ingest the supplied fixture batch and diff two identical runs (idempotency) |
-| P4 | One `capture`-style run against fixtures; record which tools were advertised vs dispatched |
-| P6 | Same frozen request through B0 (no memory) and B1 (legacy profile) and diff the prompts |
-| P8 | Poll one Debug Arena run and save the raw record; that JSON is what you must not regress |
-| P9 | Run one existing domain end-to-end on fixtures; your podcast flow must produce the same shaped record |
-| D1–D4 | Freeze one query's candidate list and reproduce `_rank_items`'s exact order offline |
+| WP5 | Count physical HTTP attempts vs `record_response_usage` calls for one scripted request (`LLM_SDK_MAX_RETRIES` gap) |
+| WP6 | Ingest the supplied fixture batch and diff two identical runs (idempotency) |
+| WP7 | One `capture`-style run against fixtures; record which tools were advertised vs dispatched |
+| WP9 | Same frozen request through B0 (no memory) and B1 (legacy profile) and diff the prompts |
+| WP8 | Poll one Debug Arena run and save the raw record; that JSON is what you must not regress |
+| WP0 | Run one existing domain end-to-end on fixtures; your podcast flow must produce the same shaped record |
+| WP1–WP4 | Freeze one query's candidate list and reproduce `_rank_items`'s exact order offline |
 
 ### Step 7 — First integration PR, deliberately tiny (end of week 2)
 
@@ -275,7 +275,7 @@ The result-level thumbs feedback does not contain an item ID and must not be
 presented as user-item collaborative data. The item-level signal the rankers
 need is a **shared seam that already ships in MetaRec** (commit `f9276a9`,
 `/api/item-interactions`, table `item_interactions`): one store, one UI control,
-one `ItemInteractionV1` projection, consumed identically by D1–D4. Students
+one `ItemInteractionV1` projection, consumed identically by WP1–WP4. Students
 read it through `item_interaction_repository.list_for_user(...)`; they do not
 build a per-domain copy. The store starts empty on day one, so until real
 events accumulate the core evaluation still stands on public/frozen data plus
@@ -293,13 +293,13 @@ waiting on a credential.
 
 | Project | What only the supervisor can provide | Ask by |
 |---|---|---|
-| P1 | Credentials and a written price table for at least two approved live LLM sources, plus a spending cap. Approval of which call sites may take a cheap route, and the frozen non-inferiority margin. | S1 w2 |
-| P3 | Confirmation of the retention/licence position for cached provider fields, since that decides your whole retention matrix. Approval before any local facade is enabled for itinerary requests (v1 answer: no). | S1 w3 |
-| P4 | SerpAPI and TikHub credentials with an explicit call/cost budget for live capture. Sign-off on the pooled-judging plan before you open the locked set. | S1 w2 |
-| P6 | Ethics determination if you want anything other than synthetic personas. Retention plan for any participant data. Frozen minimum effect before the locked test. | S1 w3 |
-| P8 | Confirmation of which redaction policy is acceptable for stored debug events, and administrator access to the Debug Arena. | S1 w4 |
-| P9 | Approval of each podcast provider's terms before you enable it live; a fixture-only adapter needs nothing. | S1 w4 |
-| D1–D4 | Nothing blocking: the item-level interaction seam is already merged (`f9276a9`). Ask only if you believe `ItemInteractionV1` needs a field you cannot derive from `payload.item`, `result_id` or `task_id` — and expect "no" unless all four domains need it. | — |
+| WP5 | Credentials and a written price table for at least two approved live LLM sources, plus a spending cap. Approval of which call sites may take a cheap route, and the frozen non-inferiority margin. | S1 w2 |
+| WP6 | Confirmation of the retention/licence position for cached provider fields, since that decides your whole retention matrix. Approval before any local facade is enabled for itinerary requests (v1 answer: no). | S1 w3 |
+| WP7 | SerpAPI and TikHub credentials with an explicit call/cost budget for live capture. Sign-off on the pooled-judging plan before you open the locked set. | S1 w2 |
+| WP9 | Ethics determination if you want anything other than synthetic personas. Retention plan for any participant data. Frozen minimum effect before the locked test. | S1 w3 |
+| WP8 | Confirmation of which redaction policy is acceptable for stored debug events, and administrator access to the Debug Arena. | S1 w4 |
+| WP0 | Approval of each podcast provider's terms before you enable it live; a fixture-only adapter needs nothing. | S1 w4 |
+| WP1–WP4 | Nothing blocking: the item-level interaction seam is already merged (`f9276a9`). Ask only if you believe `ItemInteractionV1` needs a field you cannot derive from `payload.item`, `result_id` or `task_id` — and expect "no" unless all four domains need it. | — |
 
 Two things the supervisor is **not** going to do for you, so plan around them:
 

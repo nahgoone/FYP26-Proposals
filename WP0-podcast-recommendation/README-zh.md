@@ -1,4 +1,4 @@
-# P9 · 将播客推荐作为 MetaRec 新领域
+# WP0 · 将播客推荐作为 MetaRec 新领域
 
 **简体中文** | [English](README.md)
 
@@ -242,22 +242,22 @@ Credential、request/response header、cookie、request signature、任意 provi
 JSON 和完整 raw HTTP request/response body 均禁止进入 record、extensions、
 fixtures、logs 或 candidate pipeline。
 
-#### P4 health、probe 与 LLM 前 scoping
+#### WP7 health、probe 与 LLM 前 scoping
 
-Podcast tools 是 P4 provider/tool policy registry 中的普通条目；本项目消费
-[P4 health/scoping contract](../P4-entity-resolution/README-zh.md)，不另建第二套
+Podcast tools 是 WP7 provider/tool policy registry 中的普通条目；本项目消费
+[WP7 health/scoping contract](../WP7-entity-resolution/README-zh.md)，不另建第二套
 health system。每个 ToolSpec 声明不可变
-`provider_id`、configuration requirements、probe policy 与 domain/tags。P4
+`provider_id`、configuration requirements、probe policy 与 domain/tags。WP7
 把 configuration readiness、provider 条款允许时有预算且缓存的 active probe，
 以及真实 dispatch 的被动 typed observation 合并为 `HealthSnapshotV1`。正常请求
 只读缓存 snapshot，绝不能每个 user query 都发起新 probe。
 
 在 generic seed pass、gather reasoner 或任何 LLM 看到工具名之前，服务端必须为
-`domain=podcast` 解析一个 P4 `ScopedToolCatalogV1`。展示给 LLM 的文字工具列表与
+`domain=podcast` 解析一个 WP7 `ScopedToolCatalogV1`。展示给 LLM 的文字工具列表与
 SDK tool definitions 必须从同一 catalog 投影。`down` 和 `misconfigured` 完全
-隐藏；`recovering` 在 P4 half-open success rule 通过前保持隐藏；`degraded` 和
+隐藏；`recovering` 在 WP7 half-open success rule 通过前保持隐藏；`degraded` 和
 stale/`unknown` 遵守冻结的显式 request policy。Fixture-only 或缺 credential 的
-adapter 也被排除，绝不能被宣传为 live。P1 只能保持或缩小该集合，不能重新加入工具。
+adapter 也被排除，绝不能被宣传为 live。WP5 只能保持或缩小该集合，不能重新加入工具。
 
 Dispatch 再执行一次 catalog membership 与当前 health 检查。Provider 若在
 planning 后变为 unavailable，应在原 deadline 内返回 typed `unavailable`
@@ -435,11 +435,11 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
    得到一个没有表单的确认步骤。字段类型只能取现有的 `FIELD_TYPES` 集合
    （`select`、`multiselect`、`text`、`range`、`date`、`time`、`number`），
    v1 不要引入新的控件类型。
-3. 为每个 live-ready dotted ToolSpec 注册不可变 provider ID、P4 health/probe policy
+3. 为每个 live-ready dotted ToolSpec 注册不可变 provider ID、WP7 health/probe policy
    和严格的 planner-visible `{query,max_results,...}` schema；增加 generic 专用
    parameter bridge 与 server-side `max_results -> limit` 映射。两个 fixture adapter
    单独注册；未获批访问的 provider 保持 disabled，并且不进入 live registry。
-4. 构造任何 generic-reasoner/LLM 工具文字或 SDK definition 前，先解析一个 P4
+4. 构造任何 generic-reasoner/LLM 工具文字或 SDK definition 前，先解析一个 WP7
    `HealthSnapshotV1`/`ScopedToolCatalogV1`；只有 catalog membership 成功后，才由
    服务端注入 provider ID 与 deadline。
 5. 在现有 generic 候选召回后，以 `METAREC_PODCAST_DOMAIN` 控制规范化、链接和排序。
@@ -450,7 +450,7 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
 
 1. 版本化 JSON Schema、data sheet、身份策略和扩展点检查表。
 2. 两个通过 fixture conformance 的强类型 provider adapter，含限额/错误分类；另有至少
-   一个带不可变 provider ID、P4 health/probe registration、scoped-catalog fixtures、
+   一个带不可变 provider ID、WP7 health/probe registration、scoped-catalog fixtures、
    credential gate 与 smoke 命令的 live ToolSpec。
 3. 候选规范化器、保守跨来源解析器和 merge audit fixture。
 4. 可解释、约束感知的排序器、baseline 和确定性 reason。
@@ -461,7 +461,7 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
 
 Interim Report 是计分的项目交付物，其准备工作计入总 workload。必须包含：
 
-- 学生独立绘制从 domain routing、偏好、P4 cached health/probe evidence、
+- 学生独立绘制从 domain routing、偏好、WP7 cached health/probe evidence、
   `ScopedToolCatalogV1`、LLM 前工具隐藏、generic 规范化/排序、service 投影到 UI
   的完整 trace，并明确解释播客为何不能进入 itinerary；
 - 使用冻结 fixture 复现既有领域 baseline 和单 provider 播客 baseline；
@@ -485,7 +485,7 @@ Interim Report 是计分的项目交付物，其准备工作计入总 workload�
 | **Accept** | 单 provider 故障返回类型化 partial 结果；replay fixtures 无需网络即覆盖双 provider 融合与故障 |
 | **Accept** | feature flag 关闭时全部原有领域与 itinerary fixtures 通过；flag-off 输出与冻结的 generic baseline 逐字节一致 |
 | **Accept** | provider 记录契约测试在 normalization 之前拒绝每一种缺键、错误类型/可空性、多余 extension 键和 provider 不匹配 |
-| **Accept** | 对 P4 每一种 health 状态，文字工具列表、SDK 定义和 dispatch allowlist 三者一致；被隐藏的工具产生零 provider 调用和类型化 `no_eligible_tools` 结果 |
+| **Accept** | 对 WP7 每一种 health 状态，文字工具列表、SDK 定义和 dispatch allowlist 三者一致；被隐藏的工具产生零 provider 调用和类型化 `no_eligible_tools` 结果 |
 | **Accept** | 任何 secret、feed 内容或原始 provider 对象都不进入 public response、生成的前端类型或 LLM prompt |
 | **Accept** | 若以上契约、安全、identity、可复现与集成各行全部满足，一个站得住的相关性 null 结果同样通过 |
 
@@ -507,10 +507,10 @@ Interim Report 是计分的项目交付物，其准备工作计入总 workload�
   key、`native_id`/provider-specific ID 不匹配，以及 ToolSpec/envelope/record provider
   不一致的输入。
 - 含 `provider_id`、endpoint、credential 或 deadline 的恶意 planner payload 必须被
-  拒绝。对 P4 每个 health state，都要比较文字工具列表、SDK definitions 与 dispatch
+  拒绝。对 WP7 每个 health state，都要比较文字工具列表、SDK definitions 与 dispatch
   allowlist：`down`、`misconfigured` 和尚未恢复的 tool 在三处都不出现。全部隐藏时，
   provider call 为零并返回 typed `no_eligible_tools`。正常 request burst 还必须遵守
-  P4 cached-probe TTL/budget，而不是逐 query probe。
+  WP7 cached-probe TTL/budget，而不是逐 query probe。
 - Parameter-bridge test 证明 request `top_k -> max_results -> limit`、精确的固定 provider
   注入和本次请求偏好优先级；相同 fixtures 证明所有旧 caller 仍默认 10，且 feature-off
   输出与冻结 generic baseline byte-equivalent。

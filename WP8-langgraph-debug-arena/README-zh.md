@@ -1,4 +1,4 @@
-# P8 · 将 LangGraph 推荐链路可视化接入 Debug Arena
+# WP8 · 将 LangGraph 推荐链路可视化接入 Debug Arena
 
 **简体中文** | [English](README.md)
 
@@ -126,7 +126,7 @@ JSON Schema 2020-12 是规范性表示。以下所有 object 均拒绝未知 top
 |---|:---:|---|
 | `schema_version` | 是 | 常量 `graph-trace-config/1.0` |
 | `enabled` | 是 | 必须为 true 才请求采集；不能绕过 server feature flag 或管理员检查 |
-| `capture` | 是 | 五个 key 全部必填；`child_events` 为 `none` 或 `tool_llm_metadata`（包含下文类型化 P1/P4 adapter），`state_diff` 为 `none` 或 `allowlisted_node_update` |
+| `capture` | 是 | 五个 key 全部必填；`child_events` 为 `none` 或 `tool_llm_metadata`（包含下文类型化 WP5/WP7 adapter），`state_diff` 为 `none` 或 `allowlisted_node_update` |
 | `redaction_policy_id` | 是 | server 注册的 policy；request 不能自行定义或扩大 allowlist |
 | `limits` | 是 | 正整数请求限制；超过示例中的 hard cap 时 server 必须拒绝，并可采用更低的 deployment cap |
 | `retention_days` | 是 | 1–30 的整数；默认 7 天，任何请求都不能超过 deployment maximum |
@@ -177,7 +177,7 @@ JSON Schema 2020-12 是规范性表示。以下所有 object 均拒绝未知 top
 
 规范性规则：
 
-- `event_type` 为 `graph_start`、`graph_end`、`node_start`、`node_end`、`tool_start`、`tool_end`、`llm_start`、`llm_end`、`error`、`policy_start`、`policy_end` 或 `trace_truncated`。`status` 为 `running`、`completed`、`error`、`cancelled` 或 `incomplete`。Policy event 是有界、类型化的 P1/P4 adapter child，不是虚构的 LangGraph node visit。
+- `event_type` 为 `graph_start`、`graph_end`、`node_start`、`node_end`、`tool_start`、`tool_end`、`llm_start`、`llm_end`、`error`、`policy_start`、`policy_end` 或 `trace_truncated`。`status` 为 `running`、`completed`、`error`、`cancelled` 或 `incomplete`。Policy event 是有界、类型化的 WP5/WP7 adapter child，不是虚构的 LangGraph node visit。
 - `sequence` 从 1 开始，按每条 trace 接受 event 的顺序原子分配。它是稳定的 UI/polling cursor，并不表示并发任务在因果上串行。因果关系由 `run_id`/`parent_run_id` 与 graph instance link 表达。
 - 同一 lifecycle start/end pair 共用一个 `run_id`；该 lifecycle 的 terminal `error` 沿用同一个 `run_id`，不能另造第二个 child span。未知 parent 必须标记为 incomplete，不能静默挂到其他 parent。
 - `timestamp_utc` 用于展示。duration 使用 process-local monotonic clock；start event 的 `duration_ms` 为 null，匹配的 end event duration 必须非负。
@@ -192,8 +192,8 @@ JSON Schema 2020-12 是规范性表示。以下所有 object 均拒绝未知 top
 | `graph_start` / `graph_end` | 必填 | null | 必填，pair 共用 | 只有 root graph 可为 null；nested graph 使用调用它的 node run | `graph` |
 | `node_start` / `node_end` | 必填 | 必填，使用稳定 topology node ID | 必填，pair 共用 | 必填，使用 containing graph run | `graph_node` |
 | `tool_start` / `tool_end` | 必填 | 必填，使用触发它的 node ID | 必填的 child-span ID，pair 共用 | 必填，且必须恰为触发它的 node run | `tool` |
-| `llm_start` / `llm_end` | 必填 | 必填，使用触发它的 node ID | 必填的 child-span ID，pair 共用 | 必填，且必须恰为触发它的 node run | callback-native 调用使用 `llm`；P1 physical attempt 使用 `llm_attempt_adapter` |
-| `policy_start` / `policy_end` | 必填 | 必填，使用触发它的 node ID | 必填的 child-span ID，pair 共用 | 必填，且必须恰为触发它的 node run | `policy`；P4 scope decision 使用 `tool_scope_adapter` |
+| `llm_start` / `llm_end` | 必填 | 必填，使用触发它的 node ID | 必填的 child-span ID，pair 共用 | 必填，且必须恰为触发它的 node run | callback-native 调用使用 `llm`；WP5 physical attempt 使用 `llm_attempt_adapter` |
+| `policy_start` / `policy_end` | 必填 | 必填，使用触发它的 node ID | 必填的 child-span ID，pair 共用 | 必填，且必须恰为触发它的 node run | `policy`；WP7 scope decision 使用 `tool_scope_adapter` |
 | `error` | 从失败 lifecycle 继承且必填 | 只有 graph-level failure 可为 null；否则使用失败/包围它的 node ID | 必填，沿用失败且尚未闭合的 lifecycle ID | 从该 lifecycle 继承；只有 root-graph failure 可为 null | 与失败 lifecycle 相同的 allowed value |
 | `trace_truncated` | 已知时使用 root graph instance，否则为 null | null | null；这是 collector marker，不是 lifecycle span | null | `trace_system` |
 
@@ -203,7 +203,7 @@ JSON Schema 2020-12 是规范性表示。以下所有 object 均拒绝未知 top
 
 - `llm_attempt` 为 null 或 `{request_id, attempt_id, provider_id, model_id,
   policy_leg, outcome, validation_status, total_tokens, cost_usd,
-  pricing_snapshot_id, provider_price_table_version}`。它出现在 P1 adapter 的
+  pricing_snapshot_id, provider_price_table_version}`。它出现在 WP5 adapter 的
   `llm_start`/`llm_end`；只在 end 可知的值在 start 中为 null。
 - `tool_scope` 为 null 或 `{catalog_id, health_snapshot_id, policy_version,
   eligible_tool_names, excluded:[{name, reason_code}]}`。Name/reason 使用 allowlist，
@@ -339,7 +339,7 @@ comparison endpoint 接受 `GraphTraceDiffRequestV1`：
 ## 采集与持久化设计
 
 1. **Topology registry。** 从每个 compiled graph 提取经过审查的 node/edge metadata，并为每个 definition 提供稳定的版本化 ID。conditional topology 表示可能路径；只有 event 才能把路径标为 visited。
-2. **Collector。** 实现与 LangChain/LangGraph 兼容的 callback handler，把 graph、chain/node、tool 和 LLM lifecycle callback 映射为 `GraphRunEventV1`。`ContextVar` 可作为 correlation 备用手段，但显式 `RunnableConfig` 传播才是事实来源。Trace context active 时，小型 `TraceEventSinkV1` 还接收 P1/P4 已类型化的 metadata。P1 physical-attempt start/end 映射为 `llm_start`/`llm_end` 且 `runnable_type=llm_attempt_adapter`；P4 scope decision start/end 映射为 `policy_start`/`policy_end` 且 `runnable_type=tool_scope_adapter`；普通 provider retrieval 仍为 `tool_start`/`tool_end`，可附 `tool_health`。Adapter event 以当前 graph/node run 为 parent。P1/P4 拥有 decision/source schema；P8 只负责 validation、bounding、redaction、sequence、storage 和 display。Tracing off 时 sink 为 no-op，且不能同步影响 source operation。
+2. **Collector。** 实现与 LangChain/LangGraph 兼容的 callback handler，把 graph、chain/node、tool 和 LLM lifecycle callback 映射为 `GraphRunEventV1`。`ContextVar` 可作为 correlation 备用手段，但显式 `RunnableConfig` 传播才是事实来源。Trace context active 时，小型 `TraceEventSinkV1` 还接收 WP5/WP7 已类型化的 metadata。WP5 physical-attempt start/end 映射为 `llm_start`/`llm_end` 且 `runnable_type=llm_attempt_adapter`；WP7 scope decision start/end 映射为 `policy_start`/`policy_end` 且 `runnable_type=tool_scope_adapter`；普通 provider retrieval 仍为 `tool_start`/`tool_end`，可附 `tool_health`。Adapter event 以当前 graph/node run 为 parent。WP5/WP7 拥有 decision/source schema；WP8 只负责 validation、bounding、redaction、sequence、storage 和 display。Tracing off 时 sink 为 no-op，且不能同步影响 source operation。
 3. **单次 invocation helper。** 引入一个 helper，把 collector 合并进现有 config，并且只调用一次 `ainvoke`。五个经过审查的 graph runner（包括 nested call）全部使用该 helper。若 production `ainvoke` 绕过已审查的 helper/config path，guard test 必须失败。
 4. **安全 state differ。** 在 node start/end 时，只投影 server allowlist 中的 state field，完成 sanitization 与 bounds 后，再比较 node input 和返回 update。非 allowlisted value 默认表示为 omission marker，而不是可能带来不必要关联的 hash。
 5. **原子 store。** sequence 分配和 append 必须处于同一个 per-trace critical section 或 transaction 中。并发 callback 不得执行无锁 read-modify-write。条件允许时持久化 terminal marker；restart 后将 unmatched start 恢复为 `incomplete`。

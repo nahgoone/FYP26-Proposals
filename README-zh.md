@@ -12,16 +12,16 @@
 
 | ID | 题目 | 人数 | 主要能力提升 |
 |---|---|:---:|---|
-| [P1](P1-llm-service-management/README-zh.md) | 多来源 LLM 服务管理层 | 2 | provider 适配、预算、结构化输出验证、有界重试和 usage 记账 |
-| [P3](P3-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 3 | 数据库设计、跨召回身份、事务写入、MCP 和本地检索 |
-| [P4](P4-entity-resolution/README-zh.md) | 感知可用性的 POI 召回与实体解析 | 2 | provider 测活、LLM 调用前工具 scoping、单次规范化和真实 API 评测 |
-| [P6](P6-preference-memory/README-zh.md) | 经确认、具时间语义的偏好记忆 | 3 | 事实生命周期、冲突/遗忘、query-aware retrieval 和推荐评测 |
-| [P8](P8-langgraph-debug-arena/README-zh.md) | Debug Arena 中的 LangGraph 推荐链路可视化 | 2 | 事件埋点、嵌套 graph trace、脱敏和交互调试 |
-| [P9](P9-podcast-recommendation/README-zh.md) | 将播客推荐作为新领域 | 1 | 端到端领域扩展、provider 融合、身份与排序 |
-| [D1](D1-music-recommendation/README-zh.md) | 会话感知的音乐推荐 | 1 | 顺序推荐及短期/长期兴趣融合 |
-| [D2](D2-movie-recommendation/README-zh.md) | 面向冷启动的混合电影/电视剧推荐 | 1 | 协同/内容混合排序和冷启动评测 |
-| [D3](D3-book-recommendation/README-zh.md) | 冷启动与多样性图书推荐 | 1 | 身份、混合排序及准确率—多样性权衡 |
-| [D4](D4-product-recommendation/README-zh.md) | 约束感知的商品推荐 | 1 | 复杂查询排序、硬约束和可解释性 |
+| [WP0](WP0-podcast-recommendation/README-zh.md) | 将播客推荐作为新领域 | 1 | 端到端领域扩展、provider 融合、身份与排序 |
+| [WP1](WP1-music-recommendation/README-zh.md) | 会话感知的音乐推荐 | 1 | 顺序推荐及短期/长期兴趣融合 |
+| [WP2](WP2-movie-recommendation/README-zh.md) | 面向冷启动的混合电影/电视剧推荐 | 1 | 协同/内容混合排序和冷启动评测 |
+| [WP3](WP3-book-recommendation/README-zh.md) | 冷启动与多样性图书推荐 | 1 | 身份、混合排序及准确率—多样性权衡 |
+| [WP4](WP4-product-recommendation/README-zh.md) | 约束感知的商品推荐 | 1 | 复杂查询排序、硬约束和可解释性 |
+| [WP5](WP5-llm-service-management/README-zh.md) | 多来源 LLM 服务管理层 | 2 | provider 适配、预算、结构化输出验证、有界重试和 usage 记账 |
+| [WP6](WP6-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 3 | 数据库设计、跨召回身份、事务写入、MCP 和本地检索 |
+| [WP7](WP7-entity-resolution/README-zh.md) | 感知可用性的 POI 召回与实体解析 | 2 | provider 测活、LLM 调用前工具 scoping、单次规范化和真实 API 评测 |
+| [WP8](WP8-langgraph-debug-arena/README-zh.md) | Debug Arena 中的 LangGraph 推荐链路可视化 | 2 | 事件埋点、嵌套 graph trace、脱敏和交互调试 |
+| [WP9](WP9-preference-memory/README-zh.md) | 经确认、具时间语义的偏好记忆 | 3 | 事实生命周期、冲突/遗忘、query-aware retrieval 和推荐评测 |
 
 **计划总容量：17 人。** 每个目录均包含一份独立英文 proposal 和一份独立简体中文版。
 
@@ -29,13 +29,13 @@
 
 - 原 P1、P10 及 P2 中可复用的 fixture/replay 部分合并为一个两人 LLM 管理项目；
   原通用 quality harness 不再作为独立学生依赖。
-- P4 现在负责在线 POI provider 测活、动态工具可见性以及单次召回内的规范化/实体解析，
+- WP7 现在负责在线 POI provider 测活、动态工具可见性以及单次召回内的规范化/实体解析，
   不拥有持久数据库。
-- P3 是新的三人项目，独占获准数据的跨召回 POI 持久化、去重、provenance 和本地
+- WP6 是新的三人项目，独占获准数据的跨召回 POI 持久化、去重、provenance 和本地
   MCP 检索服务。
-- P6 仍为三人项目，但明确三篇论文角色：LaMP 提供检索思路，MemGPT 只提供有界记忆
+- WP9 仍为三人项目，但明确三篇论文角色：LaMP 提供检索思路，MemGPT 只提供有界记忆
   架构启发，LoCoMo 提供评测/数据构造启发；不再声称三者都是可以直接部署的方法。
-- P8 改为在现有 Debug Arena 中采集和展示真正的 LangGraph 推荐链路事件，不再做
+- WP8 改为在现有 Debug Arena 中采集和展示真正的 LangGraph 推荐链路事件，不再做
   泛化 trace viewer。
 - 播客保留为额外新领域；已经可执行的四个非 POI 领域——音乐、电影/电视剧、图书和
   商品——各自成为一人推荐系统项目。
@@ -44,34 +44,34 @@
 ## 共享接缝与所有权
 
 ```text
-在线 POI 工具 -> P4 测活/scoping + batch 规范化
+在线 POI 工具 -> WP7 测活/scoping + batch 规范化
                                       |
                                       v  POIObservationBatchV1
-                          P3 持久 POI 库 -> MCP 本地 POI 检索
+                          WP6 持久 POI 库 -> MCP 本地 POI 检索
 
-全部 LLM 调用点 -> P1 request/result manager -> P8 仅观察脱敏事件
+全部 LLM 调用点 -> WP5 request/result manager -> WP8 仅观察脱敏事件
 
-generic domain tools -> 现有 normalize/dedup baseline -> D1/D2/D3/D4 ranker 接缝
+generic domain tools -> 现有 normalize/dedup baseline -> WP1/WP2/WP3/WP4 ranker 接缝
 
-用户确认的事实 -> P6 retrieval -> 结构化 preference patch + rendered context
+用户确认的事实 -> WP9 retrieval -> 结构化 preference patch + rendered context
 ```
 
 这些箭头是版本化接口，不是跨团队进度依赖。每个 consumer 必须同时提供 fixture
 producer 或 adapter，确保能独立开发和验收。
 
-- **P1 负责：** LLM provider/model 路由、attempt budget、成本决策、结构化响应验证和
-  exactly-once usage record。P1 接收 P4 的完整基础 catalog，只拥有按 LLM provider
+- **WP5 负责：** LLM provider/model 路由、attempt budget、成本决策、结构化响应验证和
+  exactly-once usage record。WP5 接收 WP7 的完整基础 catalog，只拥有按 LLM provider
   capability 单调缩小的 `LLMToolProjectionV1`；该 projection 才是发送给 LLM 并在
   dispatch 再检查的精确集合。
-- **P4 负责：** provider health overlay 和 LLM-specific capability projection 之前的
-  最大 eligible tool catalog。P1 不得恢复 P4 排除的工具。`POIObservationBatchV1`
-  是无状态输出；P4 不生成跨召回 canonical ID。
-- **P3 负责：** 跨召回 POI upsert、稳定本地身份、来源保留、merge audit 和 MCP 检索。
-  P4 给出的链接只是 hint，不是数据库事实。
-- **P8 负责：** 仅观察与呈现。埋点不能使 graph、工具或 LLM 调用执行两次，也不能
+- **WP7 负责：** provider health overlay 和 LLM-specific capability projection 之前的
+  最大 eligible tool catalog。WP5 不得恢复 WP7 排除的工具。`POIObservationBatchV1`
+  是无状态输出；WP7 不生成跨召回 canonical ID。
+- **WP6 负责：** 跨召回 POI upsert、稳定本地身份、来源保留、merge audit 和 MCP 检索。
+  WP7 给出的链接只是 hint，不是数据库事实。
+- **WP8 负责：** 仅观察与呈现。埋点不能使 graph、工具或 LLM 调用执行两次，也不能
   改变推荐输出。
-- **P6 负责：** 偏好事实确认、更新/删除审计和 retrieval。当前请求约束始终覆盖记忆。
-- **D1–D4 负责：** 各自领域的 ranker、数据和 evaluator。共享 ranker hook 位于现有
+- **WP9 负责：** 偏好事实确认、更新/删除审计和 retrieval。当前请求约束始终覆盖记忆。
+- **WP1–WP4 负责：** 各自领域的 ranker、数据和 evaluator。共享 ranker hook 位于现有
   normalize/dedup 之后、top-k 之前；关闭 feature flag 时当前 generic 输出即 baseline，
   且保持不变。
 
@@ -94,7 +94,7 @@ commit，然后自己逐行确认一遍——行号会漂移，符号名基本�
 | 餐厅工具规划 | `agent/agent_plan.py`（`SYSTEM_PROMPT` + `TOOLS`），由 `graphs/restaurant_graph.py` 调用；规划后的 allowlist 是 `_allowed_tools` |
 | 通用候选召回 | `graphs/generic_graph.py` — `build_generic_domain_graph`、`run_generic_domain_graph`，adapter 注入点在 `GenericGraphAdapters` |
 | Provider 记录 → 内部 item | `graphs/generic_graph.py` — `normalize_tool_items`、`_item` |
-| 去重 / 合并 / 排序（D1–D4 的接缝） | `graphs/generic_graph.py` — `_same_recommendation`、`_merge_recommendation_items`、`_rank_items`；落地形式是 `state["items"] = _rank_items(items)[:10]` |
+| 去重 / 合并 / 排序（WP1–WP4 的接缝） | `graphs/generic_graph.py` — `_same_recommendation`、`_merge_recommendation_items`、`_rank_items`；落地形式是 `state["items"] = _rank_items(items)[:10]` |
 | 工具调用参数 | `graphs/generic_graph.py` — `_parameters_for_tool` |
 | Graph 入口 | `graphs/request_orchestrator.py`、`routing_graph.py`、`task_graph.py`、`generic_graph.py`、`restaurant_graph.py`——全部通过 `await graph.ainvoke(...)` 执行 |
 | Debug Arena | 后端 `internal/debug/router.py`；前端 `MetaRec-ui/src/ui/DebugArena.tsx` |
@@ -103,7 +103,7 @@ commit，然后自己逐行确认一遍——行号会漂移，符号名基本�
 | 领域识别关键词 | `langgraph_metarec/nodes/domain.py` — `DOMAIN_KEYWORDS`（7 个领域） |
 | 对外响应模型 | `main.py` — `RecommendationItemAPI`、`RestaurantAPI`（均为 `extra="forbid"`）；内部形状是 `service.py` 的 `RecommendationItem` 和 `Restaurant` |
 | 结果反馈（没有 item id） | `internal/feedback/router.py` — `FeedbackCreateAPI` |
-| **Item 级交互（D1–D4 的历史接缝）** | `internal/item_interactions/router.py`；存储 `business_repositories.PostgresItemInteractionRepository`（`list_for_user` 是你的读取路径）；投影 `business_models.to_interaction_v1`；UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`；测试 `tests/test_item_interactions_*.py` |
+| **Item 级交互（WP1–WP4 的历史接缝）** | `internal/item_interactions/router.py`；存储 `business_repositories.PostgresItemInteractionRepository`（`list_for_user` 是你的读取路径）；投影 `business_models.to_interaction_v1`；UI `MetaRec-ui/src/ui/ItemInteractionControls.tsx`；测试 `tests/test_item_interactions_*.py` |
 
 ### 五个容易踩坑的现状事实
 
@@ -164,7 +164,7 @@ cd ../MetaRec-ui && npm test
 
 在你 pin 的 commit 上两套测试全绿，就是你的 baseline 证据。如果不绿，停下来
 上报——不要在坏的地基上盖楼。`runtime_contract` 套件需要 `DATABASE_URL`
-（Postgres）；除非你的项目涉及持久化（P3、P6、D1–D4 的交互记录），交给 CI 跑即可。
+（Postgres）；除非你的项目涉及持久化（WP6、WP9、WP1–WP4 的交互记录），交给 CI 跑即可。
 
 ### 第 4 步 — 把产品完整跑一遍（第 2–3 天）
 
@@ -187,13 +187,13 @@ client 行为）。把"复现它"压缩成一个可以反复执行的脚本：�
 
 | 项目 | 你的第一条 baseline 命令做什么 |
 |---|---|
-| P1 | 对一条脚本化请求，数物理 HTTP 尝试数 vs `record_response_usage` 调用数（`LLM_SDK_MAX_RETRIES` 差值） |
-| P3 | 摄入提供的 fixture batch，diff 两次相同运行（幂等性） |
-| P4 | 对 fixtures 跑一次 `capture` 式采集；记录哪些工具被 advertise、哪些被 dispatch |
-| P6 | 同一条冻结请求分别过 B0（无记忆）和 B1（旧版 profile），diff 两份 prompt |
-| P8 | 轮询一个 Debug Arena run 并存下原始记录；那份 JSON 就是你不许退化的东西 |
-| P9 | 在 fixtures 上端到端跑一个现有领域；你的播客链路必须产出同样形状的记录 |
-| D1–D4 | 冻结一条 query 的候选列表，在离线环境复现 `_rank_items` 的精确顺序 |
+| WP5 | 对一条脚本化请求，数物理 HTTP 尝试数 vs `record_response_usage` 调用数（`LLM_SDK_MAX_RETRIES` 差值） |
+| WP6 | 摄入提供的 fixture batch，diff 两次相同运行（幂等性） |
+| WP7 | 对 fixtures 跑一次 `capture` 式采集；记录哪些工具被 advertise、哪些被 dispatch |
+| WP9 | 同一条冻结请求分别过 B0（无记忆）和 B1（旧版 profile），diff 两份 prompt |
+| WP8 | 轮询一个 Debug Arena run 并存下原始记录；那份 JSON 就是你不许退化的东西 |
+| WP0 | 在 fixtures 上端到端跑一个现有领域；你的播客链路必须产出同样形状的记录 |
+| WP1–WP4 | 冻结一条 query 的候选列表，在离线环境复现 `_rank_items` 的精确顺序 |
 
 ### 第 7 步 — 第一个集成 PR，刻意做小（第 2 周末）
 
@@ -237,7 +237,7 @@ producer、一个 no-op adapter——带一条契约测试。目的是在改动�
 
 结果级的 thumbs feedback 不包含 item ID，因此不得冒充 user-item 协同数据。ranker 需要的
 item 级信号是一条 **MetaRec 里已经落地的共享接缝**（commit `f9276a9`，`/api/item-interactions`，
-表 `item_interactions`）：一套存储、一个 UI 控件、一种 `ItemInteractionV1` 投影，D1–D4 以完全相同的
+表 `item_interactions`）：一套存储、一个 UI 控件、一种 `ItemInteractionV1` 投影，WP1–WP4 以完全相同的
 方式消费。学生通过 `item_interaction_repository.list_for_user(...)` 读取它，**不要**再做一份各领域
 自己的副本。这张表第一天是空的，所以在真实事件积累起来之前，核心评测依然立足于公开/冻结数据
 加 query/profile content fallback——这条接缝是给在线集成和"带真实历史"的那一个诚实切片用的，
@@ -252,13 +252,13 @@ item 级信号是一条 **MetaRec 里已经落地的共享接缝**（commit `f92
 
 | 题目 | 只有导师能提供的东西 | 最晚何时问 |
 |---|---|---|
-| P1 | 至少两个获批 live LLM 来源的凭据和一份书面价格表，外加消费上限。哪些 call site 允许走 cheap route 的批准，以及冻结的 non-inferiority margin。 | S1 第 2 周 |
-| P3 | 缓存 provider 字段的保留/授权立场确认——它直接决定你整张 retention matrix。以及在把本地 facade 用于 itinerary 请求之前的批准（v1 的答案是：不行）。 | S1 第 3 周 |
-| P4 | SerpAPI 和 TikHub 凭据，以及 live capture 的明确调用/成本预算。开锁定集之前对 pooled judging 方案的签字。 | S1 第 2 周 |
-| P6 | 如果你想用合成人设以外的任何数据，需要伦理审查结论；参与者数据的留存方案；锁定测试前冻结的最小效应量。 | S1 第 3 周 |
-| P8 | 存储 debug event 时可接受哪份脱敏策略的确认，以及 Debug Arena 的管理员权限。 | S1 第 4 周 |
-| P9 | 每个播客 provider 在上线前对其条款的批准；只用 fixture 的 adapter 不需要任何批准。 | S1 第 4 周 |
-| D1–D4 | 没有阻塞项：item 级交互接缝已经合入（`f9276a9`）。只有当你认为 `ItemInteractionV1` 需要一个无法从 `payload.item`、`result_id` 或 `task_id` 推出的字段时才来问——而且除非四个领域都需要，否则答案多半是"不加"。 | — |
+| WP5 | 至少两个获批 live LLM 来源的凭据和一份书面价格表，外加消费上限。哪些 call site 允许走 cheap route 的批准，以及冻结的 non-inferiority margin。 | S1 第 2 周 |
+| WP6 | 缓存 provider 字段的保留/授权立场确认——它直接决定你整张 retention matrix。以及在把本地 facade 用于 itinerary 请求之前的批准（v1 的答案是：不行）。 | S1 第 3 周 |
+| WP7 | SerpAPI 和 TikHub 凭据，以及 live capture 的明确调用/成本预算。开锁定集之前对 pooled judging 方案的签字。 | S1 第 2 周 |
+| WP9 | 如果你想用合成人设以外的任何数据，需要伦理审查结论；参与者数据的留存方案；锁定测试前冻结的最小效应量。 | S1 第 3 周 |
+| WP8 | 存储 debug event 时可接受哪份脱敏策略的确认，以及 Debug Arena 的管理员权限。 | S1 第 4 周 |
+| WP0 | 每个播客 provider 在上线前对其条款的批准；只用 fixture 的 adapter 不需要任何批准。 | S1 第 4 周 |
+| WP1–WP4 | 没有阻塞项：item 级交互接缝已经合入（`f9276a9`）。只有当你认为 `ItemInteractionV1` 需要一个无法从 `payload.item`、`result_id` 或 `task_id` 推出的字段时才来问——而且除非四个领域都需要，否则答案多半是"不加"。 | — |
 
 有两件事导师不会替你做，请据此排期：
 
