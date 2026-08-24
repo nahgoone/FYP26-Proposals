@@ -474,6 +474,21 @@ Interim Report 是计分的项目交付物，其准备工作计入总 workload�
 
 ## 评测与验收
 
+其余每份 proposal 都用 Accept 表格陈述验收线，你的评法完全相同。下表每行是一道
+门槛的摘要；表后的条目是同一批要求的详细规范版本——两者都要读。
+
+| | 目标 |
+|---|---|
+| **Accept** | 50–80 条冻结分层查询，pooled 盲标 0/1/2；相对 provider-only 与 popularity/order 两个 baseline 报告 NDCG@10 和 judged-pool Recall@10，阈值在开锁定集之前 pilot 冻结 |
+| **Accept** | 硬性 explicit/语言约束零已知违反；explicit 状态未知时 strict 模式下排除 |
+| **Accept** | provider 顺序永不改变稳定 item ID；重复/过度合并率随产生它的 identity 策略一并报告 |
+| **Accept** | 单 provider 故障返回类型化 partial 结果；replay fixtures 无需网络即覆盖双 provider 融合与故障 |
+| **Accept** | feature flag 关闭时全部原有领域与 itinerary fixtures 通过；flag-off 输出与冻结的 generic baseline 逐字节一致 |
+| **Accept** | provider 记录契约测试在 normalization 之前拒绝每一种缺键、错误类型/可空性、多余 extension 键和 provider 不匹配 |
+| **Accept** | 对 P4 每一种 health 状态，文字工具列表、SDK 定义和 dispatch allowlist 三者一致；被隐藏的工具产生零 provider 调用和类型化 `no_eligible_tools` 结果 |
+| **Accept** | 任何 secret、feed 内容或原始 provider 对象都不进入 public response、生成的前端类型或 LLM prompt |
+| **Accept** | 若以上契约、安全、identity、可复现与集成各行全部满足，一个站得住的相关性 null 结果同样通过 |
+
 - 制作 50–80 条冻结播客查询，按主题、语言、创作者、explicit policy 和 head/tail
   分层。汇集 provider-only、流行度/原顺序和 proposed system 的 top-20，以盲评方式
   标 0/1/2 相关性。

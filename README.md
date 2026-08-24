@@ -154,6 +154,114 @@ Read these before you design anything; each one has already caught someone out.
    therefore be up to three billed HTTP attempts, and `record_response_usage`
    only ever sees the last one.
 
+## Standard operating procedure: your first two weeks
+
+The workload tables in each proposal tell you *what phase delivers what*. This
+section tells you *what to literally do first*, in order. Every team follows the
+same steps; only step 6 differs per project. Budget: steps 1–4 in week 1,
+steps 5–7 by the end of week 2.
+
+### Step 1 — Pin your commit (day 1)
+
+Clone `Meta-Recommendation`, pick the commit your supervisor names, and write
+its hash into your project log. Every claim in your Interim Report ("the code
+does X") cites this commit. You rebase deliberately, on your own schedule —
+never silently.
+
+### Step 2 — Get the toolchain running (day 1–2)
+
+```bash
+cd MetaRec-backend
+py -3.10 -m venv .venv                     # 3.10 matches the python:3.10-slim deploy image
+.venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
+cd ../MetaRec-ui && npm install
+```
+
+Known trap: do not use Python 3.13 for anything you will compare against CI —
+we have already had one bug that only reproduced on 3.10 because of Windows
+clock resolution.
+
+### Step 3 — Prove the tests pass before you change anything (day 2)
+
+```bash
+cd MetaRec-backend && .venv/Scripts/python -m pytest -q -m backend_unit   # needs no DB, no network
+cd ../MetaRec-ui && npm test
+```
+
+Both suites green on your pinned commit is your baseline evidence. If they are
+not green, stop and report it — do not build on a broken base. The
+`runtime_contract` suite needs `DATABASE_URL` (Postgres); it is fine to leave
+it to CI unless your project touches persistence (P3, P6, D1–D4 interactions).
+
+### Step 4 — Run the product once (day 2–3)
+
+`docker compose up --build`, open `http://localhost:5173`, and make one request
+in a domain your project touches. You cannot design a seam for a flow you have
+never seen. No provider keys yet? The request will degrade — watching *how* it
+degrades is itself useful reading. Ask for credentials now (see the
+supervisor-dependency table above), not the week you need them.
+
+### Step 5 — Trace your path and write it down (week 1–2)
+
+Take your project's row in the code-map table above and read every file on it,
+in execution order, taking notes with `file:line` references. This document
+becomes the system-map section of your Interim Report, so it is not throwaway
+work. Definition of done: a teammate (or your supervisor) can follow your
+notes to predict what the code does at each hop without opening the files.
+
+### Step 6 — Reproduce your baseline with one command (week 2)
+
+Each proposal names its baseline (B0, the cold arm, the current Debug Arena,
+the current client behaviour). Reduce "reproduce it" to one script you can
+rerun: fixed input in, captured output stored under `eval/fixtures/` or your
+project's equivalent. First moves per project:
+
+| Project | Your first baseline command targets |
+|---|---|
+| P1 | Count physical HTTP attempts vs `record_response_usage` calls for one scripted request (`LLM_SDK_MAX_RETRIES` gap) |
+| P3 | Ingest the supplied fixture batch and diff two identical runs (idempotency) |
+| P4 | One `capture`-style run against fixtures; record which tools were advertised vs dispatched |
+| P6 | Same frozen request through B0 (no memory) and B1 (legacy profile) and diff the prompts |
+| P8 | Poll one Debug Arena run and save the raw record; that JSON is what you must not regress |
+| P9 | Run one existing domain end-to-end on fixtures; your podcast flow must produce the same shaped record |
+| D1–D4 | Freeze one query's candidate list and reproduce `_rank_items`'s exact order offline |
+
+### Step 7 — First integration PR, deliberately tiny (end of week 2)
+
+One additive change behind your feature flag — a schema file, a fixture
+producer, a no-op adapter — with a contract test, proving your write access,
+flag wiring and review loop all work while the change is still trivially
+revertible.
+
+### Working conventions (all teams, all semester)
+
+- **Branches:** `fyp/<project-id>/<topic>`, e.g. `fyp/p3/ingest-idempotency`.
+  Never commit to the working branch you branched from.
+- **Feature flags:** `METAREC_*` names as your proposal specifies; missing
+  means legacy/off; invalid values fail at startup, never fall through.
+- **API changes:** any route/schema change regenerates contracts before the PR:
+  `python scripts/export_openapi.py`, then in `MetaRec-ui`
+  `npm run contract:gen && npm run contract:check`.
+- **Migrations:** additive, one revision per PR, `upgrade`+`downgrade` both
+  implemented, verified with `alembic upgrade head` against a scratch DB.
+- **Fixtures:** deterministic, network-free, committed next to the tests that
+  consume them. A test that hits a live provider does not merge.
+- **PRs:** one seam per PR; the description states which proposal deliverable
+  it serves and which tests prove it. Every backend test carries
+  `backend_unit` or `runtime_contract` — collection fails otherwise.
+- **Cadence:** bring to each bi-weekly standup: what merged, what is blocked
+  (with the exact error), and the next fortnight's single most important goal.
+  "Blocked since last time" with no written error is the one unacceptable state.
+
+### How your work is judged (recap)
+
+The assessment ladder is the same everywhere: (1) Interim Report — system
+understanding, reproduced baseline, frozen contracts and evaluation plan;
+(2) the Accept table in your proposal — every row is checkable and will be
+checked; (3) the viva — you defending the decisions, not the line count.
+Thresholds are piloted in Semester 1 and frozen before the locked test; a
+well-supported null result passes, a leaked or post-hoc threshold does not.
+
 ## Existing-domain baseline decision
 
 The current music, movie, book and product implementations are retained as the

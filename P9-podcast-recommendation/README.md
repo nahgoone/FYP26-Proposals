@@ -534,6 +534,22 @@ evidence are the required implementation-equivalent work.
 
 ## Evaluation and acceptance
 
+Every other proposal states its bar as an Accept table, and yours is assessed
+the same way. Each row below summarises one gate; the bullets after the table
+are the detailed, normative version of the same requirements — read both.
+
+| | Target |
+|---|---|
+| **Accept** | 50–80 frozen stratified queries with pooled, blinded 0/1/2 labels; NDCG@10 and judged-pool Recall@10 reported against provider-only and popularity/order baselines, with thresholds pilot-frozen before the locked test is opened |
+| **Accept** | Zero known violations of hard explicit/language constraints; unknown explicit state excluded in strict mode |
+| **Accept** | Provider order never changes stable item IDs; duplicate/over-merge rate reported with the identity policy that produced it |
+| **Accept** | One-provider outage returns typed partial results; replay fixtures cover two-provider fusion and outage without network access |
+| **Accept** | All original-domain and itinerary fixtures pass with the feature flag off; flag-off output is byte-equivalent to the frozen generic baseline |
+| **Accept** | Provider-record contract tests reject every missing key, wrong type/nullability, extra extension key and provider mismatch before normalization |
+| **Accept** | For every P4 health state, the textual tool list, SDK definitions and dispatch allowlist agree; hidden tools produce zero provider calls and a typed `no_eligible_tools` outcome |
+| **Accept** | No secret, feed content or raw provider object reaches the public response, generated frontend types or an LLM prompt |
+| **Accept** | A defensible null relevance result passes if every contract, safety, identity, reproducibility and integration row above is met |
+
 - Create 50-80 frozen podcast queries stratified by topic, language, creator,
   explicit policy and head/tail popularity. Pool top-20 from provider-only,
   popularity/order and proposed systems; assign blinded 0/1/2 relevance labels.

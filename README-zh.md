@@ -131,6 +131,103 @@ commit，然后自己逐行确认一遍——行号会漂移，符号名基本�
    `max_retries`，默认值是 **2**。所以一次逻辑调用最多可能是三次计费的 HTTP
    尝试，而 `record_response_usage` 只看得到最后一次。
 
+## 标准作业流程（SOP）：你的前两周
+
+各 proposal 里的 workload 表回答的是"哪个阶段交付什么"，这一节回答"第一步到底
+先做什么、按什么顺序"。所有队伍走同样的步骤，只有第 6 步因项目而异。
+节奏参考：第 1 周完成第 1–4 步，第 2 周结束前完成第 5–7 步。
+
+### 第 1 步 — Pin 住你的 commit（第 1 天）
+
+Clone `Meta-Recommendation`，取导师指定的 commit，把哈希写进你的项目日志。
+Interim Report 里每一句"代码是这样做的"都引用这个 commit。rebase 要主动、
+按自己的计划做——绝不悄悄进行。
+
+### 第 2 步 — 把工具链跑起来（第 1–2 天）
+
+```bash
+cd MetaRec-backend
+py -3.10 -m venv .venv                     # 3.10 对齐 python:3.10-slim 部署镜像
+.venv/Scripts/python -m pip install -r requirements.txt -r requirements-dev.txt
+cd ../MetaRec-ui && npm install
+```
+
+已知的坑：任何要和 CI 对比的东西都不要用 Python 3.13 跑——我们已经出过一个
+只在 3.10 上复现的 bug（Windows 时钟精度问题）。
+
+### 第 3 步 — 改任何东西之前，先证明测试是绿的（第 2 天）
+
+```bash
+cd MetaRec-backend && .venv/Scripts/python -m pytest -q -m backend_unit   # 不需要数据库和网络
+cd ../MetaRec-ui && npm test
+```
+
+在你 pin 的 commit 上两套测试全绿，就是你的 baseline 证据。如果不绿，停下来
+上报——不要在坏的地基上盖楼。`runtime_contract` 套件需要 `DATABASE_URL`
+（Postgres）；除非你的项目涉及持久化（P3、P6、D1–D4 的交互记录），交给 CI 跑即可。
+
+### 第 4 步 — 把产品完整跑一遍（第 2–3 天）
+
+`docker compose up --build`，打开 `http://localhost:5173`，在你项目涉及的领域
+发一次请求。没见过完整流程的人设计不出接缝。还没有 provider key？请求会降级
+——观察它*如何*降级本身就很有价值。现在就去申请凭据（见上文导师依赖表），
+不要等到要用的那周。
+
+### 第 5 步 — 追踪你的链路并写下来（第 1–2 周）
+
+拿上面代码地图里你项目那一行，按执行顺序把每个文件读一遍，用 `file:line`
+做笔记。这份文档就是你 Interim Report 的 system-map 章节，不是一次性工作。
+完成标准：队友（或导师）不打开代码、只看你的笔记，就能预测每一跳代码在做什么。
+
+### 第 6 步 — 用一条命令复现你的 baseline（第 2 周）
+
+每份 proposal 都点名了自己的 baseline（B0、cold arm、现有 Debug Arena、现有
+client 行为）。把"复现它"压缩成一个可以反复执行的脚本：固定输入进、捕获输出
+存到 `eval/fixtures/` 或你项目的等价位置。各项目的第一个动作：
+
+| 项目 | 你的第一条 baseline 命令做什么 |
+|---|---|
+| P1 | 对一条脚本化请求，数物理 HTTP 尝试数 vs `record_response_usage` 调用数（`LLM_SDK_MAX_RETRIES` 差值） |
+| P3 | 摄入提供的 fixture batch，diff 两次相同运行（幂等性） |
+| P4 | 对 fixtures 跑一次 `capture` 式采集；记录哪些工具被 advertise、哪些被 dispatch |
+| P6 | 同一条冻结请求分别过 B0（无记忆）和 B1（旧版 profile），diff 两份 prompt |
+| P8 | 轮询一个 Debug Arena run 并存下原始记录；那份 JSON 就是你不许退化的东西 |
+| P9 | 在 fixtures 上端到端跑一个现有领域；你的播客链路必须产出同样形状的记录 |
+| D1–D4 | 冻结一条 query 的候选列表，在离线环境复现 `_rank_items` 的精确顺序 |
+
+### 第 7 步 — 第一个集成 PR，刻意做小（第 2 周末）
+
+在你的 feature flag 后面做一个增量改动——一个 schema 文件、一个 fixture
+producer、一个 no-op adapter——带一条契约测试。目的是在改动还小到随手可回滚
+的时候，证明你的写权限、flag 接线和 review 流程全部通畅。
+
+### 工作约定（所有队伍、整个学年）
+
+- **分支：** `fyp/<项目号>/<主题>`，例如 `fyp/p3/ingest-idempotency`。
+  绝不直接 commit 到你的来源分支。
+- **Feature flag：** 按 proposal 规定的 `METAREC_*` 命名；缺省即 legacy/关闭；
+  非法值在启动时失败，绝不静默放行。
+- **API 改动：** 任何路由/schema 变化，提 PR 前先重新生成契约：
+  `python scripts/export_openapi.py`，然后在 `MetaRec-ui` 里
+  `npm run contract:gen && npm run contract:check`。
+- **迁移：** 只做增量，一个 PR 一个 revision，`upgrade` 和 `downgrade` 都要
+  实现，并在临时库上用 `alembic upgrade head` 验证。
+- **Fixtures：** 确定性、无网络，和消费它的测试放在一起提交。打真实 provider
+  的测试不予合入。
+- **PR：** 一个 PR 一条接缝；描述里写明服务于 proposal 的哪个交付物、由哪些
+  测试证明。后端每条测试必须带 `backend_unit` 或 `runtime_contract` 标记，
+  否则 collection 直接失败。
+- **节奏：** 每次双周 standup 带三样东西：合入了什么、卡在哪（附确切报错）、
+  下一个双周唯一最重要的目标。唯一不可接受的状态是"上次就卡着、但没有写下
+  任何报错"。
+
+### 你的工作如何被评（回顾）
+
+评估阶梯处处相同：(1) Interim Report——系统理解、复现的 baseline、冻结的契约
+与评测计划；(2) 你 proposal 里的 Accept 表——每一行都可核查、也都会被核查；
+(3) viva——答辩的是你的决策，不是代码行数。阈值在第一学期 pilot、锁定测试
+开启前冻结；有据可依的 null 结果可以通过，泄漏或事后改阈值不行。
+
 ## 现有领域 baseline 决策
 
 现有 music、movie、book、product 实现保留为冻结的 **B0 候选召回/规范化 baseline**。
