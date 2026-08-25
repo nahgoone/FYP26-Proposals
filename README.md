@@ -22,12 +22,12 @@ and finish with a demonstrable component rather than an isolated notebook.
 | [WP3](WP3-book-recommendation/README.md) | Cold-start and Diverse Book Recommendation | 1 | identity, hybrid ranking and accuracy-diversity trade-offs |
 | [WP4](WP4-product-recommendation/README.md) | Constraint-aware Product Recommendation | 1 | complex-query ranking, hard constraints and explainability |
 | [WP5](WP5-llm-service-management/README.md) | Multi-provider LLM Service Management Layer | 2 | provider adaptation, budgets, structured-output validation, bounded retry and usage accounting |
-| [WP6](WP6-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 3 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
+| [WP6](WP6-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 2 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
 | [WP7](WP7-entity-resolution/README.md) | Availability-aware POI Retrieval and Entity Resolution | 2 | provider health, pre-LLM tool scoping, within-run normalization and real-API evaluation |
 | [WP8](WP8-langgraph-debug-arena/README.md) | LangGraph Recommendation Trace in Debug Arena | 2 | event instrumentation, nested graph traces, redaction and interactive debugging |
 | [WP9](WP9-preference-memory/README.md) | Confirmed, Temporal Preference Memory | 3 | fact lifecycle, conflict/forget semantics, query-aware retrieval and recommendation evaluation |
 
-**Total planned capacity:** 17 students. Each folder contains a standalone
+**Total planned capacity:** 16 students. Each folder contains a standalone
 English proposal and a separate Simplified Chinese version.
 
 ## What changed
@@ -37,8 +37,11 @@ English proposal and a separate Simplified Chinese version.
   is no longer a separate student dependency.
 - WP7 now owns online POI provider health, dynamic tool visibility and single-run
   normalization/entity resolution. It does not own a persistent database.
-- WP6 is a new three-person project and exclusively owns permitted cross-run POI
+- WP6 is a new two-person project and exclusively owns permitted cross-run POI
   persistence, de-duplication, provenance and the local MCP search service.
+  Its v1 serves hotel/attraction through two MCP facades behind a self-owned
+  visibility gate; restaurant serving, fuzzy matching, cursor pagination and
+  Postgres are stretch.
 - WP9 remains a three-person project, but its papers now have explicit roles:
   LaMP contributes retrieval ideas, MemGPT only bounded-memory architecture
   ideas, and LoCoMo evaluation/data-construction ideas. The project does not

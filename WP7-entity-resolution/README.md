@@ -264,12 +264,17 @@ translations. That exact projection drives the outbound prompt/SDK definitions
 and a second dispatch membership check; the parent catalog remains the health
 authority. Thus neither WP5 nor a model can expand WP7's eligible set.
 
-Core policy treats WP6's three `provider_id=local-poi-mcp` facades like any
-other dependency for health, but also applies an execution-context gate. They
-may be eligible for `standalone` requests after a successful MCP
-handshake/schema probe; all three are excluded from an `itinerary` catalog with
-reason `context_not_approved`, even while healthy. This protects the existing
-itinerary path without teaching WP5 or the LLM to infer the restriction.
+Core policy treats WP6's `provider_id=local-poi-mcp` facades (two in WP6's v1:
+`local.hotel.search` and `local.attraction.search`; a restaurant facade is WP6
+stretch) like any other dependency for health, but also applies an
+execution-context gate. They may be eligible for `standalone` requests after a
+successful MCP handshake/schema probe; all of them are excluded from an
+`itinerary` catalog with reason `context_not_approved`, even while healthy.
+Note the ordering between the projects: WP6 ships its own flag + probe +
+standalone-only gate and is accepted without you, so this catalog rule is
+defense in depth layered on top of WP6's gate — not something WP6 waits for.
+This protects the existing itinerary path without teaching WP5 or the LLM to
+infer the restriction.
 
 ## Output contract C — `POIObservationBatchV1`
 
@@ -534,7 +539,7 @@ pairs from one entity are not independent samples.
 | **Accept** | `down` and `misconfigured` tools are absent before both LLM planning and generic gathering in 100% of deterministic cases; no seeded outage produces an avoidable invalid tool dispatch |
 | **Accept** | Normal request bursts perform at most one active probe per provider per TTL; stale snapshots are marked, and a recovered provider is exposed only after the frozen half-open success rule |
 | **Accept** | Every outage fixture terminates within its request deadline and returns `partial`, `empty`, or `failed` with the correct typed reason; surviving-provider results are retained when valid |
-| **Accept** | With local MCP healthy and its feature enabled, standalone catalogs may expose its three facades, while every itinerary catalog excludes all three with `context_not_approved`; LLM and dispatch spies observe the same catalog/projection |
+| **Accept** | With local MCP healthy and its feature enabled, standalone catalogs may expose its facades (two in WP6 v1), while every itinerary catalog excludes them all with `context_not_approved`; LLM and dispatch spies observe the same catalog/projection |
 | **Accept** | Blocker recall ≥0.95 on all held-out gold Google–Yelp links |
 | **Accept** | Pairwise F1 and precision ≥0.85, and B³ F1 and precision ≥0.85, on the entity-disjoint locked test |
 | **Accept** | Top-10 duplicate rate falls by at least 40% versus the strongest applicable baseline while the B³ floors hold; over-merge rate is reported |

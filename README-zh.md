@@ -18,12 +18,12 @@
 | [WP3](WP3-book-recommendation/README-zh.md) | 冷启动与多样性图书推荐 | 1 | 身份、混合排序及准确率—多样性权衡 |
 | [WP4](WP4-product-recommendation/README-zh.md) | 约束感知的商品推荐 | 1 | 复杂查询排序、硬约束和可解释性 |
 | [WP5](WP5-llm-service-management/README-zh.md) | 多来源 LLM 服务管理层 | 2 | provider 适配、预算、结构化输出验证、有界重试和 usage 记账 |
-| [WP6](WP6-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 3 | 数据库设计、跨召回身份、事务写入、MCP 和本地检索 |
+| [WP6](WP6-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 2 | 数据库设计、跨召回身份、事务写入、MCP 和本地检索 |
 | [WP7](WP7-entity-resolution/README-zh.md) | 感知可用性的 POI 召回与实体解析 | 2 | provider 测活、LLM 调用前工具 scoping、单次规范化和真实 API 评测 |
 | [WP8](WP8-langgraph-debug-arena/README-zh.md) | Debug Arena 中的 LangGraph 推荐链路可视化 | 2 | 事件埋点、嵌套 graph trace、脱敏和交互调试 |
 | [WP9](WP9-preference-memory/README-zh.md) | 经确认、具时间语义的偏好记忆 | 3 | 事实生命周期、冲突/遗忘、query-aware retrieval 和推荐评测 |
 
-**计划总容量：17 人。** 每个目录均包含一份独立英文 proposal 和一份独立简体中文版。
+**计划总容量：16 人。** 每个目录均包含一份独立英文 proposal 和一份独立简体中文版。
 
 ## 本次调整
 
@@ -31,8 +31,9 @@
   原通用 quality harness 不再作为独立学生依赖。
 - WP7 现在负责在线 POI provider 测活、动态工具可见性以及单次召回内的规范化/实体解析，
   不拥有持久数据库。
-- WP6 是新的三人项目，独占获准数据的跨召回 POI 持久化、去重、provenance 和本地
-  MCP 检索服务。
+- WP6 是新的两人项目，独占获准数据的跨召回 POI 持久化、去重、provenance 和本地
+  MCP 检索服务。其 v1 通过两个 MCP facade（自持可见性 gate 之后）提供酒店/景点；
+  restaurant 服务、模糊匹配、cursor 分页和 Postgres 均为拓展项。
 - WP9 仍为三人项目，但明确三篇论文角色：LaMP 提供检索思路，MemGPT 只提供有界记忆
   架构启发，LoCoMo 提供评测/数据构造启发；不再声称三者都是可以直接部署的方法。
 - WP8 改为在现有 Debug Arena 中采集和展示真正的 LangGraph 推荐链路事件，不再做

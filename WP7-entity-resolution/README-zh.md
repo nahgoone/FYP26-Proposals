@@ -235,11 +235,14 @@ catalog，而非仅接收 ID，并可创建只含严格子集、工具名可逆�
 和第二层 dispatch membership check；父 catalog 仍是 health authority。因此 WP5
 和模型都不能扩张 WP7 的 eligible set。
 
-Core policy 在 health 方面把 WP6 的三个 `provider_id=local-poi-mcp` facade 当作
-普通 dependency，同时再执行 execution-context gate。MCP handshake/schema probe
-成功后，它们可以进入 `standalone` request；即使健康，在 `itinerary` catalog 中
-三个 facade 仍全部以 `context_not_approved` 排除。这样无需让 WP5 或 LLM 推断限制，
-也不会修改现有 itinerary 链路。
+Core policy 在 health 方面把 WP6 的 `provider_id=local-poi-mcp` facade（WP6 v1
+只有两个：`local.hotel.search` 和 `local.attraction.search`；restaurant facade
+是 WP6 的拓展项）当作普通 dependency，同时再执行 execution-context gate。MCP
+handshake/schema probe 成功后，它们可以进入 `standalone` request；即使健康，在
+`itinerary` catalog 中仍全部以 `context_not_approved` 排除。注意两个项目的先后
+关系：WP6 自带 flag + probe + standalone-only gate，不依赖你们即可验收，所以这条
+catalog 规则是叠加在 WP6 gate 之上的纵深防御——不是 WP6 要等的东西。这样无需让
+WP5 或 LLM 推断限制，也不会修改现有 itinerary 链路。
 
 ## 输出契约 C — `POIObservationBatchV1`
 
@@ -489,7 +492,7 @@ pairs 不是独立样本。
 | **验收** | 在 100% 确定性 cases 中，`down` 与 `misconfigured` tools 在 LLM planning 和 generic gathering 前消失；seeded outage 不产生可避免的 invalid tool dispatch |
 | **验收** | 正常 request burst 每 provider、每 TTL 最多发起一次 active probe；stale snapshot 有标记，恢复 provider 仅在达到冻结的 half-open success rule 后重新展示 |
 | **验收** | 每个 outage fixture 在 request deadline 内结束，并以正确 typed reason 返回 `partial`、`empty` 或 `failed`；有效 surviving-provider results 得到保留 |
-| **验收** | Local MCP 健康且 feature 开启时，standalone catalog 可以展示三个 facade；每个 itinerary catalog 都以 `context_not_approved` 排除全部三个，LLM 与 dispatch spy 观察到相同 catalog/projection |
+| **验收** | Local MCP 健康且 feature 开启时，standalone catalog 可以展示其 facade（WP6 v1 为两个）；每个 itinerary catalog 都以 `context_not_approved` 全部排除，LLM 与 dispatch spy 观察到相同 catalog/projection |
 | **验收** | 所有 held-out gold Google–Yelp links 上 blocker recall ≥0.95 |
 | **验收** | Entity-disjoint locked test 上 pairwise F1/precision ≥0.85，且 B³ F1/precision ≥0.85 |
 | **验收** | 在满足 B³ 下限的同时，top-10 duplicate rate 相较最强适用 baseline 至少降低 40%；报告 over-merge rate |

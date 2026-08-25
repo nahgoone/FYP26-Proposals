@@ -4,8 +4,8 @@
 
 | | |
 |---|---|
-| **Team size** | 3 |
-| **Difficulty** | challenging (●●●●○) |
+| **Team size** | 2 |
+| **Difficulty** | medium (●●●○○) |
 | **Student strengths developed** | data modelling, entity resolution, transactional storage, MCP tool design, agent integration, retrieval evaluation |
 | **Consumes** | WP7 `POIObservationBatchV1`; a fixture producer is supplied so WP6 never waits for WP7 |
 | **Headline metrics** | idempotent ingestion, duplicate/merge quality, local-search NDCG@10, MCP contract correctness and p95 latency |
@@ -63,6 +63,12 @@ deterministically into MetaRec's existing `RecommendationItem` shape.
   tables to MetaRec's existing business database merely to simplify the demo.
 - Core domains are `restaurant`, `hotel` and `attraction`. Podcast, movie, music,
   book and product records are not POIs and are rejected by the v1 ingester.
+- **Storage ingests all three domains; v1 serves two.** The MCP facades exposed
+  to the agent cover `hotel` and `attraction`, which flow through the generic
+  graph uniformly. Serving `restaurant` back is stretch, because it needs its
+  own deterministic projection into the separate standalone restaurant path
+  (see the integration section). Restaurant *observations* are still ingested
+  and resolved — they are the entity-resolution corpus.
 
 ## Complete input and output contracts
 
@@ -219,9 +225,10 @@ project start. The v1 tool is read-only, idempotent and closed-world.
 
 `query` and `center` are individually optional but at least one is required.
 `domain` is one of the three POI domains. `radius_m` requires `center` and is
-bounded to 50-50,000; `limit` is 1-20. Lists are de-duplicated, `cursor` is an
-opaque stable continuation token, and `additionalProperties=false` prevents an
-agent from smuggling unreviewed filters into SQL.
+bounded to 50-50,000; `limit` is 1-20. Lists are de-duplicated, and
+`additionalProperties=false` prevents an agent from smuggling unreviewed
+filters into SQL. `cursor` is **reserved for the pagination stretch**: v1
+clients omit it (or send null), and v1 answers with at most `limit` rows.
 
 The checked-in input schema makes default/null behaviour explicit:
 
@@ -235,7 +242,7 @@ The checked-in input schema makes default/null behaviour explicit:
 | `min_rating` | no | null or number 0–5 on the shared normalized scale |
 | `freshness_days` | no | null or integer 1–3,650 |
 | `limit` | no | default 10; integer 1–20 |
-| `cursor` | no | null or an opaque token issued for exactly the same normalized filters |
+| `cursor` | no | reserved for the pagination stretch; v1 clients omit it or send null |
 
 ### 5. Required MCP structured output
 
@@ -295,10 +302,11 @@ never inferred from another POI. `distance_m` is non-null
 only for a centred query; `rating` is on the shared 0–5 scale;
 `reviews_count` is a non-negative integer; `price_level` is null or integer
 0–4 under the pinned normalization policy. Missing/unknown is never encoded as
-zero. `next_cursor` is null at the end. Otherwise it binds `snapshot_id`, the
-normalized-filter hash, the last stable sort tuple and an expiry; using it with
-different filters or after expiry returns `CURSOR_EXPIRED`/`INVALID_CURSOR`
-rather than silently starting a new snapshot.
+zero. **v1 always returns `next_cursor: null`** — pagination is stretch. If the
+stretch is built, the cursor binds `snapshot_id`, the normalized-filter hash,
+the last stable sort tuple and an expiry; using it with different filters or
+after expiry returns `CURSOR_EXPIRED`/`INVALID_CURSOR` rather than silently
+starting a new snapshot.
 
 The same object is returned as MCP `structuredContent` and must validate against
 the declared `outputSchema`; a short text content block may summarize the count
@@ -324,17 +332,20 @@ returns no partial success object:
 The MCP CallToolResult sets `isError=true`, places this object in
 `structuredContent`, and may repeat only the safe message in a text content
 block. Codes are `INVALID_FILTER`, `INVALID_CURSOR`, `CURSOR_EXPIRED`,
-`DB_UNAVAILABLE`, `DEADLINE_EXCEEDED` or `INTERNAL_ERROR`; stack traces, SQL,
-filesystem paths and stored provider text are forbidden.
+`DB_UNAVAILABLE`, `DEADLINE_EXCEEDED` or `INTERNAL_ERROR` (the two cursor codes
+only occur with the pagination stretch); stack traces, SQL, filesystem paths
+and stored provider text are forbidden.
 
 ### 6. MetaRec integration adapter
 
-One MCP client adapter calls `search_local_pois`. Three thin ToolRegistry facade
-specs (`local.restaurant.search`, `local.hotel.search`, and
-`local.attraction.search`) share `provider_id=local-poi-mcp` and
-`service_id=local-poi-mcp`, while fixing their respective domains. Their public
-ToolSpec input is the strict union of fields already produced by the current
-restaurant planner and generic place-parameter path:
+One MCP client adapter calls `search_local_pois`. Two thin ToolRegistry facade
+specs (`local.hotel.search` and `local.attraction.search`) share
+`provider_id=local-poi-mcp` and `service_id=local-poi-mcp`, while fixing their
+respective domains. A third facade, `local.restaurant.search`, is **stretch**
+(see below). The two core facades' public ToolSpec input is the strict union of
+fields already produced by the current generic place-parameter path (the same
+union keeps the stretch restaurant facade's input compatible with the
+restaurant planner):
 `{query, max_results?, location?, anchor_lat?, anchor_lng?, radius_meters?}`.
 `query` is required; `max_results` defaults to 10; anchors must occur as a
 valid pair; and `radius_meters` is accepted only with that pair. A dedicated
@@ -354,41 +365,37 @@ RecommendationItem fields and keeps MCP diagnostics/provenance only in `raw`
 until the current client-safe projection removes them. No array is assigned to
 the current string-valued `source` or `why` fields.
 
-That branch integrates `hotel` and `attraction` through the generic graph.
-Restaurant uses a separate path today, so the project must also add a
-standalone-only `local_restaurant_projection`: extract successful
-`local.restaurant.search` executions and fuse/de-duplicate them before the
-current standalone consistency/ranking/public projection. The projection is
-fully deterministic:
-
-| MCP item field | Existing `Restaurant` field and rule |
-|---|---|
-| `poi_id`, `name`, `address` | `id`, `name`, `address` respectively; nullable address stays null |
-| `rating`, `reviews_count`, `phone`, `coordinates` | Direct typed mapping, with `coordinates -> gps_coordinates` |
-| `categories` | Sorted, bounded `highlights`; `cuisine`, `type`, `area` and `location` remain null because v1 has no typed source for them |
-| `price_level` | Not converted to SGD; `price` and `price_per_person_sgd` remain null and a server-side warning records the dropped ordinal |
-| `distance_m` | Null, or deterministic integer text such as `120 m away` in `distance_or_walk_time`; never presented as walking time |
-| `url` | Nullable `reference` |
-| `source_refs` | `sources: Dict[str,str]`, taking each provider's lexicographically first `provider_record_id`, or its opaque `source_observation_id` when the native ID is null; all refs remain in bounded server metadata |
-| `match_reasons` | One bounded allowlisted sentence assigned identically to string fields `why` and `reason` |
-| no corresponding v1 field | `open_hours_note`, `flavor_match` and `purpose_match` are null; no value is invented |
+That branch integrates `hotel` and `attraction` through the generic graph, which
+is why exactly those two facades are core: one adapter, one normalizer branch,
+no special-cased path. **Stretch — the restaurant facade.** Restaurant uses a
+separate standalone path today, so serving it needs a fully deterministic
+`local_restaurant_projection` into the existing `Restaurant` model (typed field
+mapping, `price_level` never guessed into SGD, `distance_m` never presented as
+walking time, refs bounded server-side, nothing invented). Attempt it only after
+both core facades pass acceptance, and freeze the field-by-field mapping with
+your supervisor first.
 
 Local descriptions or retained provider text are not inserted into an LLM
-prompt, and the result is not mislabelled as Google Maps/Yelp data. In core, WP7
-excludes all three local facades when `execution_context=itinerary`; enabling
-them for itinerary is a later supervisor-owned decision. A contract test proves
-both generic and standalone restaurant outputs survive their current strict API
-validators.
+prompt, and the result is not mislabelled as Google Maps/Yelp data. The facades
+are **standalone-only in v1**, and that gate is yours: an itinerary execution
+never resolves or dispatches a `local.*` facade. Enabling them for itinerary is
+a later supervisor-owned decision.
 
-The three facades are registered in WP7's health overlay. A probe verifies the
-MCP transport handshake, `list_tools` entry and pinned schema hash under a
-bounded deadline. If the local server/schema is unavailable, WP7 removes the
-facades before any LLM sees them; a public-provider outage does not by itself
-hide a healthy local tool.
+**Facade visibility is a self-owned gate — WP6 does not wait for WP7 here.**
+The facades are advertised only when (a) the feature flag is on, (b) WP6's own
+cached probe — MCP transport handshake, `list_tools` entry and pinned schema
+hash under a bounded deadline — last succeeded, and (c) the execution context is
+standalone. The gate is re-checked at dispatch, so a server that dies after
+planning returns a typed failure, and a public-provider outage does not by
+itself hide a healthy local tool. When WP7's health overlay lands, the same
+probe registers there too and WP7's catalog re-excludes the facades from
+itinerary requests — welcome defense in depth, but **not** an acceptance
+dependency of this project.
 
 For ingestion, a feature-flagged asynchronous `poi_observation_sink` is invoked
-at the generic/restaurant graph-to-service boundary after WP7 has normalized a
-provider batch. It is not called inside the synchronous ToolRegistry worker and
+at the generic/restaurant graph-to-service boundary once a provider batch is in
+`POIObservationBatchV1` form — produced by WP7's layer when it lands, and by
+your own D1 fixture producer until then. It is not called inside the synchronous ToolRegistry worker and
 therefore cannot extend a provider's physical timeout or cause its call to be
 retried. The sink records successful, empty and failed batches (the latter have
 `provider_errors` and zero observations), uses `batch_id` for idempotency, and
@@ -417,18 +424,20 @@ itinerary use is supervisor-owned after acceptance.
 2. **D2 - Database and migrations.** Repository interface, SQLite WAL store,
    constraints, indexes, migration/rollback checks, backup/restore and expiry.
 3. **D3 - Identity pipeline.** Exact native-ID and deterministic-key matching,
-   normalized-name/address/coordinate candidate generation, conservative fuzzy
-   scoring, ambiguity queue and reversible merge audit.
-4. **D4 - Transactional ingester.** Batch validation, idempotent upsert,
-   concurrent writer handling, crash/restart tests and typed receipts.
+   normalized-name/address/coordinate candidate generation with conservative
+   deterministic accept rules, abstention for ambiguous pairs and a reversible
+   merge audit. Learned/fuzzy pair scoring and a review queue are stretch.
+4. **D4 - Transactional ingester.** Batch validation, idempotent upsert through
+   one serialized writer, crash/restart tests and typed receipts.
 5. **D5 - Local retrieval engine.** Text/category/spatial/freshness filters,
-   bounded ranking, cursor pagination and score/reason diagnostics.
+   bounded ranking and score/reason diagnostics. Cursor pagination is stretch.
 6. **D6 - MCP server and conformance tests.** The required tool, declared input
    and output schemas, in-memory client tests, stdio demo, size/time limits and
    sanitized errors.
-7. **D7 - Agent adapter and live demonstration.** Feature-flagged facade specs,
-   contract mapping, fallback behaviour and a demo that first ingests an online
-   batch and then answers with the provider unavailable.
+7. **D7 - Agent adapter and live demonstration.** The two feature-flagged facade
+   specs, contract mapping, the self-owned visibility gate, fallback behaviour
+   and a demo that first ingests an online batch and then answers with the
+   provider unavailable.
 8. **D8 - Reproducible evaluation.** One offline command emits per-case outputs,
    aggregate metrics, confidence intervals, latency, storage size and versions.
 
@@ -450,8 +459,8 @@ understanding, contracts, baseline evidence and experiment plan are complete.
 
 ## Evaluation protocol
 
-- Build gold clusters from at least 600 observations across at least 200 POIs,
-  with two annotators sharing a stratified subset. Split by canonical POI and
+- Build gold clusters from at least 400 observations across at least 150 POIs;
+  double-label a stratified subset to measure agreement. Split by canonical POI and
   geographic area; do not split derived pairs at random.
 - Compare exact-native-ID, normalized-name+distance, the current within-run
   heuristic, and the proposed staged resolver. Two things to know before you
@@ -464,15 +473,16 @@ understanding, contracts, baseline evidence and experiment plan are complete.
   hotel and attraction it is the genuine incumbent. Report candidate recall,
   pairwise precision/recall/F1 and B³ cluster scores. Over-merges are reported
   separately and cost more than abstentions.
-- Construct 50-80 frozen local-search queries over a permitted snapshot. Pool
+- Construct 40-60 frozen local-search queries over a permitted snapshot. Pool
   top-20 results from all systems for blinded 0/1/2 relevance labels. Report
   NDCG@10, judged-pool Recall@10, zero-result rate, source coverage and freshness
   slices. This is judged-pool recall, not catalogue-wide recall.
-- Test duplicate, reordered and concurrent batches; injected crash before
-  commit; migration up/down on a copied fixture; expiry; merge undo; malformed
-  MCP calls; cursor tampering; prompt-like provider text; and database outage.
-- Benchmark at 10k, 100k and, if hardware permits, 1M source observations on a
-  named machine. Network access is never needed by the acceptance tests.
+- Test duplicate and reordered batches (the writer is serialized, so concurrent
+  submissions queue rather than interleave); injected crash before commit;
+  migration up/down on a copied fixture; expiry; merge undo; malformed MCP
+  calls; prompt-like provider text; and database outage.
+- Benchmark at 10k and 100k source observations on a named machine. Network
+  access is never needed by the acceptance tests.
 
 ## Measurable outcomes
 
@@ -485,27 +495,29 @@ understanding, contracts, baseline evidence and experiment plan are complete.
 | **Accept** | The locked paired 95% CI lower bound for NDCG@10 improvement is above the pilot-frozen minimum versus current-run-only retrieval, or the project reports a defensible null result while meeting all systems criteria |
 | **Accept** | p95 `search_local_pois` latency at 100k observations is at most 100 ms for `limit=10` on the declared laptop; response size and candidate bounds are always enforced |
 | **Accept** | MCP input and structured output validate for every fixture; invalid calls return typed errors with zero SQL/secret leakage |
-| **Accept** | Facade tests prove `max_results -> limit`, fixed domain, paired `anchor_lat/anchor_lng -> center`, `radius_meters -> radius_m`, and text-only `location`; generic hotel/attraction and standalone restaurant results pass current strict API validators, with string-valued `source`/`why` and no invented item IDs |
-| **Accept** | `provider_id=local-poi-mcp` health fixtures hide all three facades before the LLM when MCP handshake/schema fails and restore them only under WP7's recovery policy |
+| **Accept** | Facade tests prove `max_results -> limit`, fixed domain, paired `anchor_lat/anchor_lng -> center`, `radius_meters -> radius_m`, and text-only `location`; generic hotel/attraction results pass current strict API validators, with string-valued `source`/`why` and no invented item IDs |
+| **Accept** | The self-owned gate hides both facades before the LLM whenever the flag is off or the cached MCP handshake/schema probe fails, restores them only after a fresh successful probe, and is re-checked at dispatch |
 | **Accept** | Replaying local MCP output into the sink returns `SELF_INGEST_FORBIDDEN` and leaves entity/source/recall counts and `last_seen_at` unchanged |
-| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, WP7 excludes all three local facades from every itinerary catalog |
+| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, no itinerary execution ever resolves or dispatches a `local.*` facade (self-owned context gate; WP7's catalog exclusion is later defense in depth, not a dependency) |
+| **Stretch** | Restaurant-serving facade with its frozen deterministic `local_restaurant_projection`, passing the standalone path's strict validators |
+| **Stretch** | Learned/fuzzy pair scoring with an ambiguity review queue/UI |
+| **Stretch** | Cursor pagination with snapshot-bound tokens and `CURSOR_EXPIRED`/`INVALID_CURSOR` semantics |
 | **Stretch** | PostgreSQL repository adapter with the same conformance suite |
-| **Stretch** | Human review UI for ambiguous merge/split decisions |
 
 Quality thresholds are checked after a Semester 1 pilot and frozen before the
 locked test is opened. A null retrieval lift can still support a good research
 report, but it does not excuse contract, privacy or correctness failures.
 
-## Workload plan (3 people, 2 semesters)
+## Workload plan (2 people, 2 semesters)
 
-| Phase | Weeks | Person A - data/identity | Person B - storage/ingestion | Person C - MCP/retrieval/integration |
-|---|---|---|---|---|
-| Understand and freeze | S1 w1-4 | Source fields, match guide, gold-universe plan | ER model, transactions, retention | Agent/MCP path, schemas, baseline runner |
-| First implementation | S1 w5-9 | Normalizers and exact/candidate rules | migrations, repositories, batch idempotency | local search and in-memory MCP client |
-| Interim | S1 w10-13 | Pilot labels/error slices | transaction/retention design; migration or crash fixture optional | MCP integration design/fixture; in-memory demo optional; joint Interim Report |
-| Complete system | S2 w1-5 | fuzzy scoring, ambiguity and undo | concurrency, backup/restore, scale indexes | cursor, limits, facade ToolSpecs and fallback |
-| Locked evaluation | S2 w6-10 | cluster and retrieval judgments | correctness/scale benchmark | MCP/integration/outage benchmark |
-| Handoff | S2 w11-13 | joint reproducibility run, report, documentation, demo and viva preparation | | |
+| Phase | Weeks | Person A - data/identity/retrieval | Person B - storage/ingestion/MCP |
+|---|---|---|---|
+| Understand and freeze | S1 w1-4 | Source fields, match guide, gold-universe plan | ER model, transactions, retention; agent/MCP path and schemas |
+| First implementation | S1 w5-9 | Normalizers, exact/deterministic rules, baseline runner | Migrations, repositories, batch idempotency |
+| Interim | S1 w10-13 | Pilot labels/error slices | Transaction/retention design; migration or crash fixture optional; joint Interim Report |
+| Complete system | S2 w1-5 | Deterministic resolver hardening, merge undo, local-search ranking | Backup/restore, scale indexes, MCP server, the two facade ToolSpecs, gate and fallback |
+| Locked evaluation | S2 w6-10 | Cluster and retrieval judgments | Correctness/scale and MCP/integration/outage benchmarks |
+| Handoff | S2 w11-13 | Joint reproducibility run, report, documentation, demo and viva preparation | |
 
 ## Challenges and risks
 
