@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 1 人 |
@@ -21,7 +23,7 @@
 
 项目只排序当前 Hardcover/Open Library 链路返回的候选。不构建 crawler，不修改 provider retrieval、domain routing 或 itinerary，不生成图书事实，也不解决通用跨 provider entity resolution。Text embedding 可选；透明的 metadata/BM25 + shallow collaborative hybrid 是必做核心。
 
-## 旧实现策略与 baselines
+## 现有实现策略与 baselines
 
 保留当前 provider、normalisation、deduplication 和 generic ranking 作为 feature-off baseline。
 
@@ -68,7 +70,7 @@
 | `occurred_at` | 服务端记录时间 |
 
 **这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
-（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+，你 pin 的 commit 里就有。注册用户会在每张
 generic 结果卡片下看到 **Save / Not interested / Read** 三个 chip，游客看不到。
 不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
 
@@ -145,7 +147,7 @@ Feature flag `METAREC_BOOK_RANKER` 只接受 `legacy|domain_v1`，默认 `legacy
 3. **D2 — Baselines。** 复现 B0，仅在 development data 实现/调优 BM25、MostPopular、ItemKNN/EASE。
 4. **D3 — M2 ranker。** Hybrid relevance、cold-book fallback、controlled diversification、校准 reasons 与 ablation。
 5. **D4 — 接入。** Contracts、对已落地 item-interaction 接缝的读取 adapter、feature flag、strict projection、failure fallback、network-free tests。
-6. **D5 — 评测。** 一条命令报告、relevance/diversity Pareto curve、逐 case 输出、user-bootstrap CI、slices、latency。
+6. **D5 — 评测。** 一条命令报告、relevance/diversity Pareto curve、逐 case 输出、user-bootstrap 置信区间（confidence interval）、slices、latency。
 
 建议进度：S1 1–4 周系统/数据/ID，5–8 周 B0/B1，9–13 周 hybrid；S2 1–5 周 diversification/接入，6–10 周评测，11–13 周报告/demo。
 
@@ -164,7 +166,7 @@ Locked test 前冻结 chronological 或 user-disjoint protocol；timestamp 可�
 
 - Feature-off 输出匹配 B0 和不变的 strict API；每个 output ID 属于 input，所有确定性测试 network-free。
 - Hard-constraint violation 为零，缺失必需 metadata 遵守声明的 strict policy。
-- Diversification 前的 M2 relevance 相对较强 B0/B1，其 user-bootstrap improvement 超过预先冻结最小效果；5% NDCG@10 lift 是方向目标。
+- Diversification 前的 M2 relevance 相对较强 B0/B1，其 user-bootstrap improvement 超过导师预先冻结的最小效果；5% NDCG@10 lift 是方向目标。
 - Final diversity coefficient 只在 development data 选择；locked test 上需在冻结 relevance non-inferiority margin 内改善 intra-list diversity。即使假设失败，也报告完整 Pareto curve。
 - 声明硬件、100 candidates 下 ranker-only p95 ≤25 ms；cold book 始终获得合法 content/popularity score。
 

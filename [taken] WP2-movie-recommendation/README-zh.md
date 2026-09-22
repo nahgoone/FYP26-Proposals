@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 1 人 |
@@ -21,7 +23,7 @@ Collaborative/content hybrid 能否比 MetaRec generic ranker 更好地重排现
 
 Ranker 只消费当前 TMDB 链路已返回的候选；不替换召回，不修改 router 或 itinerary，不使用私有 MetaRec history 训练，也不能把 MovieLens user vector 当成真实 MetaRec 用户。LightGCN 是有评测的 stretch；可复现的 EASE/ItemKNN + content hybrid 已足以完成核心项目。
 
-## 旧实现策略与 baselines
+## 现有实现策略与 baselines
 
 保留当前 provider、normalisation、deduplication 和 generic rank 作为 **B0**，不删除。
 
@@ -68,7 +70,7 @@ Ranker 只消费当前 TMDB 链路已返回的候选；不替换召回，不修�
 | `occurred_at` | 服务端记录时间 |
 
 **这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
-（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+，你 pin 的 commit 里就有。注册用户会在每张
 generic 结果卡片下看到 **Save / Not interested / Watched** 三个 chip，游客看不到。
 不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
 
@@ -115,7 +117,7 @@ generic 结果卡片下看到 **Save / Not interested / Watched** 三个 chip，
 
 ## 实体映射与严格 API 接入
 
-使用对应 release 的 `links.csv` 把 MovieLens `movieId` 映射到 TMDB。版本化 mapping 并报告 missing/one-to-many case。没有有效 MovieLens link 的 TMDB TV candidate 仍使用 content/popularity，带 `COLLABORATIVE_UNAVAILABLE`；未经审核的 title/year 模糊连接不可使用。Offline MovieLens user factor 只用于公开 benchmark 的训练评测。在线 MetaRec 用户只能用该认证用户自己的 `ItemInteractionV1` fold-in。
+使用对应 release 的 `links.csv` 把 MovieLens `movieId` 映射到 TMDB。版本化 mapping 并报告 missing/one-to-many case。没有有效 MovieLens link 的 TMDB TV candidate 仍使用 content/popularity，带 `COLLABORATIVE_UNAVAILABLE`；除非有经过审核的置信阈值和错误样本，否则不得使用 title/year 模糊连接。Offline MovieLens user factor 只用于公开 benchmark 的训练评测。在线 MetaRec 用户只能用该认证用户自己的 `ItemInteractionV1` fold-in。
 
 Ranker 插入 normalisation/deduplication 之后、现有 top-10/public projection 之前，只能重排或排除候选。按 ID join 回原 internal object，再通过不变的严格 `RecommendationItemAPI`。Score 只在服务端 metadata/Debug Arena；仅确定性 `why` 使用现有 public field。
 
@@ -145,7 +147,7 @@ Feature flag `METAREC_MOVIE_RANKER` 只有 `legacy|domain_v1`，默认 `legacy`�
 3. **D2 — 强 baselines。** MostPopular + ItemKNN/EASE，仅在 development data 调参并保存可复现 artifact。
 4. **D3 — Hybrid M2。** Content/collaborative fusion、cold-start fallback、校准 score/reason 与 component ablation。
 5. **D4 — 接入。** Runtime contracts、对已落地 item-interaction 接缝的读取 adapter、feature flag、strict API projection、隐私隔离与 network-free contract tests。
-6. **D5 — 评测。** 一条命令 ranking report、逐 case artifact、CI、error slices、latency 与 opt-in live smoke。
+6. **D5 — 评测。** 一条命令 ranking report、逐 case artifact、置信区间（confidence interval）、error slices、latency 与 opt-in live smoke。
 
 建议进度：S1 1–4 周系统/数据，5–8 周 B0/B1，9–13 周 M2；S2 1–5 周接入，6–10 周 locked evaluation，11–13 周报告/demo。
 

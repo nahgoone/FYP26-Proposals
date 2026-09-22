@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 2 |
@@ -46,7 +48,8 @@ adapter returns `{"matches": [], "status": "passthrough"}` and
 `restaurant_graph._allowed_tools` explicitly removes it from the allowlist.
 
 So for your assessed Google Maps × Yelp restaurant corpus the honest current
-baseline is **no merge at all**. That is good news — a clean B0 — but it means
+baseline is **no merge at all**. That is good news, because it gives you a clean
+no-merge baseline (B0), but it means
 you must not report your improvement against an imagined existing matcher, and
 you should read `generic_graph._same_recommendation` as a *design reference from
 a neighbouring domain*, not as the thing you are beating.
@@ -117,12 +120,11 @@ XHS availability is scoped, but a note is not turned into a canonical venue.
 
 This project owns only **single-request, in-memory/batch-local** matching. It
 does not create a database, does not assign a durable cross-request canonical
-POI ID, and does not expose an MCP server. The downstream local-POI MCP project
-owns persistence, migrations, cross-recall upsert/identity and search. Its only
+POI ID, and does not expose an MCP server. The downstream local-POI MCP project (WP6) owns persistence, migrations, cross-recall upsert/identity and search. Its only
 ingestion contract from this project is `POIObservationBatchV1`.
 
 WP5 receives the already scoped tool catalog and may only preserve or shrink it;
-see the [LLM service management contract](../WP5-llm-service-management/README.md).
+see the [LLM service management contract](../%5Btaken%5D%20WP5-llm-service-management/README.md).
 When a WP8 trace context is active, WP7 emits only its frozen sanitized
 `tool_scope`/`tool_health` metadata through WP8's `TraceEventSinkV1`; WP8 maps it
 to existing node/tool lifecycle events and cannot change the policy.
@@ -337,7 +339,7 @@ The shared minimal wire example is:
 ```
 
 The normative top-level wire shape is exactly the WP6 ingestion shape; additional
-top-level fields are forbidden. `extensions.p4_policy` contains `status`
+top-level fields are forbidden. `extensions.retrieval_policy` contains `status`
 (`success`, `partial`, `empty`, or `failed`), `execution_context`, `registry_version`,
 `health_snapshot_id`, `scoped_catalog_id`, warnings and `source_runs`. Each
 source run contains `run_id`, `tool_name`, `provider_id`, `started_at`,
@@ -378,7 +380,7 @@ entry contains `provider_id`, `tool_name`, code, retryability, `occurred_at` and
 safe detail.
 
 WP7's optional cluster views live under
-`extensions.p4_entity_resolution = {match_groups, canonical_records}`. A match
+`extensions.entity_resolution = {match_groups, canonical_records}`. A match
 group has a batch-local group ID and member observation IDs. A canonical record
 has a batch-local entity ID, member IDs and value-plus-source fields; conflicts
 are preserved rather than silently averaged. Neither identifier is a durable
@@ -404,7 +406,7 @@ but is not re-ingested. WP6 also rejects a malformed self-ingest batch with
 | `contract` | `provider_schema_error`, `normalization_error`, `snapshot_not_permitted` |
 | `entity` | `blocking_miss`, `match_conflict`, `cluster_conflict`, `missing_identity_fields` |
 
-The status stored in `extensions.p4_policy.status` is interpreted as follows.
+The status stored in `extensions.retrieval_policy.status` is interpreted as follows.
 `success` means every attempted source completed and at least one observation
 was emitted. `partial` means at least one usable observation and at least one
 source error. `empty` means all attempted sources completed validly with zero
@@ -570,7 +572,8 @@ the locked test.
 
 Both members review tool ownership, health-policy thresholds, match definitions
 and the final report. S1 weeks 1–6 explicitly budget system understanding and
-baseline reproduction; the Interim Report is not an extra unpaid phase.
+baseline reproduction, so preparing the Interim Report is already inside
+your planned hours.
 
 ## Challenges and safeguards
 

@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 1 |
@@ -475,7 +477,8 @@ recommendation reason.
    before you add yours: English entries match as whole words/phrases, Chinese
    entries match as substrings — a careless keyword like `播` will fire on
    unrelated queries.
-2. Add the four preference fields in `preference_specs.py` and verify
+2. Add the podcast preference fields (`topics`, `creator`, `languages`,
+   `explicit_content`, `region`) in `preference_specs.py` and verify
    request > profile precedence. `supported_domains()` and `build_domain_form()`
    there are what the UI's per-domain preference form is generated from, so a
    new domain that is routable but absent from this table produces a form-less
@@ -534,8 +537,7 @@ evidence are the required implementation-equivalent work.
 
 ## Evaluation and acceptance
 
-Every other proposal states its bar as an Accept table, and yours is assessed
-the same way. Each row below summarises one gate; the bullets after the table
+Each row below summarises one acceptance gate; the bullets after the table
 are the detailed, normative version of the same requirements — read both.
 
 | | Target |

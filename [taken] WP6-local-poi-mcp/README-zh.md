@@ -2,12 +2,14 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 2 人 |
 | **难度** | 中等（●●●○○） |
 | **可获得的能力** | 数据建模、实体解析、事务型存储、MCP 工具设计、智能体接入、检索评测 |
-| **上游输入** | WP7 的 `POIObservationBatchV1`；导师同时提供固定样例生成器，因此本项目不必等待 WP7 |
+| **上游输入** | WP7 的 `POIObservationBatchV1`；你们在 D1 自建固定样例生成器，因此本项目不必等待 WP7 |
 | **核心指标** | 幂等写入、去重/合并质量、本地检索 NDCG@10、MCP 契约正确性与 p95 时延 |
 
 ## 背景与选题价值
@@ -46,11 +48,11 @@ MetaRec 已能从餐厅、酒店和景点工具返回地点候选。本项目在
 
 ## 范围与所有权边界
 
-- **WP7 负责在线召回：** 服务测活、工具可见性、实时抓取、单批次规范化，以及
+- **WP7 负责在线召回：** 服务健康检查、工具可见性、实时抓取、单批次规范化，以及
   可选的批内实体关联。
 - **WP6 负责持久化：** 数据库迁移、跨批次实体身份、upsert、合并审计、保留/
   删除策略和本地检索。
-- WP7 给出的关联只能作为提示，不能直接视为真值。即便只拿到导师提供的原始合法
+- WP7 给出的关联只能作为提示，不能直接视为真值。即便只拿到你们 D1 固定样例生成器产出的原始合法
   批次样例，WP6 也必须能够独立完成持久化身份判断。
 - 核心实现是在独立仓库接口后的本地 SQLite WAL 数据库。PostgreSQL 适配为拓展
   目标；不得仅为方便演示就把 WP6 表混入 MetaRec 现有业务数据库。
@@ -344,20 +346,18 @@ facade 的原因：一个 adapter、一个 normalizer 分支、没有特殊路�
 
 Local description 或留存 provider 文本不进入 LLM prompt，结果也不能伪装成 Google
 Maps/Yelp 数据。facade 在 v1 中**只服务 standalone**，而这道门由你们自己把守：
-任何 itinerary 执行都不得 resolve 或 dispatch `local.*` facade。是否让 itinerary
-使用由导师在验收后决定。
+任何 itinerary 执行都不得 resolve 或 dispatch `local.*` facade。让 itinerary 使用这些 facade 不在本项目范围内。
 
-**Facade 可见性是一道自持的 gate——WP6 在这里不等 WP7。** facade 只在以下三个
+**Facade 可见性是一道由你们自己把守的 gate。** facade 只在以下三个
 条件同时满足时才被 advertise：(a) feature flag 打开；(b) WP6 自己的缓存 probe
 ——在有界 deadline 内检查 MCP transport handshake、`list_tools` 条目和冻结
 schema hash——上次成功；(c) 执行上下文为 standalone。gate 在 dispatch 时复查，
 因此规划后才宕掉的 server 会返回类型化失败；公网 provider 故障本身不能隐藏健康
-的本地工具。等 WP7 的 health overlay 落地后，同一个 probe 也注册到那边、WP7 的
-catalog 会再次把 facade 排除出 itinerary 请求——这是欢迎的纵深防御，但**不是**
-本项目的验收依赖。
+的本地工具。如果 WP7 的 provider 健康检查层也已合入，你们的 probe 可以
+再注册到那边作为第二道检查。这项集成是可选的，**不**属于本项目的验收内容。
 
-写入侧在 provider batch 已成为 `POIObservationBatchV1` 形态后（WP7 的层落地后由
-它产出；在那之前由你们 D1 的固定样例生成器产出），由 generic/restaurant graph 到
+写入侧在 provider batch 已成为 `POIObservationBatchV1` 形态后（所有测试中由你们 D1 的固定样例生成器
+产出；如果 WP7 的层已合入，也可以由它产出），由 generic/restaurant graph 到
 service 的边界调用受 feature flag 控制的异步 `poi_observation_sink`。它不能放在同步
 ToolRegistry worker 内，因此不会延长 provider 的物理 timeout 或导致 provider 调用
 被重试。Sink 记录成功、空结果和失败 batch（失败 batch 的 observations 为空，
@@ -373,7 +373,7 @@ observation，返回 `SELF_INGEST_FORBIDDEN`，且不得改变 entity/source/rec
 重新进入 ingestion contract。上述成功、空结果与失败记录要求适用于每次**外部**召回。
 
 此 adapter 由功能开关控制。关闭功能或本地 MCP 服务不可用时，现有在线流程应
-保持不变。学生不得修改 itinerary；验收后是否供 itinerary 使用由导师决定。
+保持不变。你们不得修改 itinerary，供 itinerary 使用也不在本项目范围内。
 
 ## 交付物
 
@@ -418,10 +418,10 @@ Interim Report 是正式交付物，准备报告所需时间已经计入工作�
 - 比较原生 ID 精确匹配、规范名称+距离、当前批内 heuristic 和拟议分阶段 resolver。
   接第三个 arm 之前要先知道两件事：所谓"当前批内 heuristic"指的是
   `generic_graph._same_recommendation` + `_merge_recommendation_items`，而它
-  **只对酒店和景点存在**——餐厅路径（`restaurant_graph.py`）完全没有去重，
+  在三个 POI 领域中**只对酒店和景点存在**——餐厅路径（`restaurant_graph.py`）完全没有去重，
   `gmap.source_matcher` 是个被 allowlist 过滤掉的 `passthrough` 空壳。所以在
   餐厅域，这个 arm 要作为**移植过来的** heuristic 来跑并如实标注；在酒店和景点
-  域它才是真正的现任方案。
+  域它才是真正的现有基线实现。
   报告候选召回、pairwise precision/recall/F1 与 B³ 聚类指标；误合并须独立报告，
   且其代价高于 abstain。
 - 在许可保存的 snapshot 上建立 40-60 个固定本地检索 query。汇集所有系统的
@@ -439,15 +439,15 @@ Interim Report 是正式交付物，准备报告所需时间已经计入工作�
 |---|---|
 | **验收** | 重复/乱序批次样例的幂等性达到 100%；相同 ID 对应不同内容时必须全部拒绝 |
 | **验收** | 同一原生 provider record 出现在两个不同 batch 时，只产生一个 source record/entity，并保留两条带原 rank 的不可变 `poi_recall_observation` |
-| **验收** | 崩溃/故障测试中不存在部分提交；重启及备份恢复后的逻辑检索结果等价 |
-| **验收** | 实体隔离测试上的 pairwise precision 与 B³ precision 均不低于 0.95，blocker/candidate recall 不低于 0.95；同时完整报告 recall、F1 与 ambiguity rate |
-| **验收** | 相较 current-run-only retrieval，locked paired 95% CI 的 NDCG@10 改善下界高于试点后冻结的最小效应；若为零结果，须如实报告且仍满足全部系统指标 |
+| **验收** | 崩溃/故障测试中不存在部分提交；重启及备份恢复后的逻辑检索结果逐字节等价 |
+| **验收** | 按实体互不重叠切分的测试集上的 pairwise precision 与 B³ precision 均不低于 0.95，blocker/candidate recall 不低于 0.95；同时完整报告 recall、F1 与 ambiguity rate |
+| **验收** | 相较 current-run-only retrieval，locked paired 95% CI 的 NDCG@10 改善下界高于试点后冻结的最小效应；若未测得显著提升（null result），须如实报告且仍满足全部系统指标 |
 | **验收** | 在 10 万条观察、`limit=10` 下，声明笔记本上的 `search_local_pois` p95 不超过 100 ms；始终执行返回大小与候选数上限 |
 | **验收** | 所有样例的 MCP 输入与 structured output 均通过校验；非法请求以类型化错误结束，且 SQL/secret 泄漏为零 |
 | **验收** | Facade test 证明 `max_results -> limit`、固定 domain、成对 `anchor_lat/anchor_lng -> center`、`radius_meters -> radius_m` 以及 text-only `location`；generic hotel/attraction 结果通过当前 strict API validator，`source`/`why` 为字符串且不虚构 item ID |
 | **验收** | 自持 gate 在 flag 关闭或缓存 MCP handshake/schema probe 失败时，于 LLM 之前隐藏两个 facade，只在新一次 probe 成功后恢复，并在 dispatch 时复查 |
 | **验收** | 将 local MCP 输出重放给 sink 时返回 `SELF_INGEST_FORBIDDEN`，entity/source/recall 行数与 `last_seen_at` 均不变 |
-| **验收** | 功能关闭时 MetaRec 输出不变；MCP 故障时能够 fallback 且无重试循环；功能开启时任何 itinerary 执行都不 resolve/dispatch `local.*` facade（自持上下文 gate；WP7 落地后的 catalog 排除是额外纵深防御，不是依赖） |
+| **验收** | 功能关闭时 MetaRec 输出不变；MCP 故障时能够 fallback 且无重试循环；功能开启时任何 itinerary 执行都不 resolve/dispatch `local.*` facade（上下文 gate 由你们自己负责；WP7 的检查只是可选的额外保护） |
 | **拓展** | restaurant facade 及其冻结的确定性 `local_restaurant_projection`，通过 standalone 路径的 strict validator |
 | **拓展** | 学习式/模糊 pair 评分及模棱两可 merge/split 的 review queue/UI |
 | **拓展** | 绑定 snapshot 的 cursor 分页，含 `CURSOR_EXPIRED`/`INVALID_CURSOR` 语义 |

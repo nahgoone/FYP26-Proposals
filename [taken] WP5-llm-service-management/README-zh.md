@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **团队人数** | 2 人 |
@@ -43,9 +45,8 @@ baseline 和接入点，不是要被丢弃的代码。学生的贡献是在其�
 7. 只在少量低风险调用点降低成本；未知或高风险调用点 fail closed 到其当前
    baseline 路径。
 
-本项目合并原 provider resilience 与 LLM cost cascade 课题中有价值的范围。
-从原 quality harness 只保留冻结 fixtures、确定性验证器、replay 与 regression
-report，不建设通用 LLM-as-a-judge 平台。
+本项目的质量检查只依靠冻结 fixtures、确定性验证器、replay 与 regression
+report，不建设通用的 LLM-as-a-judge 平台（即用一个 LLM 给另一个 LLM 的输出打分的系统）。
 
 ## 学生应能展示的能力
 
@@ -305,7 +306,7 @@ deadline 和预计下次成本。兼容重试只能修改已测试 capability ru
    cost/token/attempt budgets，显示按 tag/provider 汇总，并提供 enrollment flags
    和 kill switch。
 7. **D6 — 低风险成本策略。** 先盘点 spend，再在相同 site-specific fixtures
-   上比较 current baseline、cheap-only、always-strong、heuristic cheap-first 与
+   上比较 current baseline、always-cheap、always-baseline、heuristic cheap-first 与
    proposed validated cheap-first。
 8. **D7 — Replay 与 regression report。** 一条离线命令输出逐 case 结果、
    quality/validity/cost/latency 汇总、paired CI、配置 hashes 和 failure slices。
@@ -340,7 +341,7 @@ deadline 和预计下次成本。兼容重试只能修改已测试 capability ru
 | **验收** | 至少 500 次结构化 fixture 执行中，不发布 malformed、schema-invalid、semantic-invalid 或超出 scope 的工具结果；报告 binomial upper bound，不宣称普遍零风险 |
 | **验收** | 未知/高风险 tags，以及两个低风险 tag 的 itinerary-bearing 版本，在 100% contract tests 中走 baseline route |
 | **验收** | 正常、stale-health 与 outage fixtures 上，WP7 scoped-tool invariant 的工具恢复次数为 0 |
-| **验收** | 每个 enrolled site 均报告相对 current、always-cheap、always-baseline 的 paired quality–cost curve 与 CI；released quality 必须满足导师冻结的 non-inferiority margin。每站节省 25% 是方向性目标而非事后 pass rule；若全部系统/安全标准达成，诚实 null result 可接受 |
+| **验收** | 每个 enrolled site 均报告相对 current、always-cheap、always-baseline 的 paired quality–cost curve 与置信区间（CI）；released quality 必须满足导师冻结的 non-inferiority margin。每站节省 25% 是方向性目标而非事后 pass rule；若全部系统/安全标准达成，诚实 null result 可接受 |
 | **验收** | 在声明的 fake-provider benchmark 上，gateway-only p95 overhead ≤10 ms；分别报告 accepted-cheap、retry、repair、escalation 的端到端 p50/p95 |
 | **拓展** | 在一个调用点使用 FrugalGPT-style learned correctness scorer 和 calibrated threshold 替代 heuristic acceptance policy |
 | **拓展** | 在相同 held-out quality bound 下评测 RouteLLM-style pre-generation router |

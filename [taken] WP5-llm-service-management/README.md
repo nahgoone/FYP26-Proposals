@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 2 |
@@ -49,10 +51,10 @@ Build a backward-compatible **LLM service management layer** that can:
 7. reduce cost at a small allowlist of low-risk call sites while unknown or
    high-risk sites fail closed to their current baseline route.
 
-The project merges the useful scope of the former provider-resilience and LLM
-cost-cascade proposals. From the former quality-harness proposal it retains only
-frozen fixtures, deterministic validators, replay and regression reporting. It
-does **not** build a general LLM-as-a-judge platform.
+Quality checking in this project uses frozen fixtures, deterministic validators,
+replay and regression reporting. It does **not** build a general
+LLM-as-a-judge platform, meaning a system in which one LLM grades another
+LLM's outputs.
 
 ## What students should be able to demonstrate
 
@@ -116,7 +118,7 @@ Missing, stale or contradictory safety context fails closed to the current
 baseline model. Itinerary extraction/repair, tool planning, gather actions,
 general intent/preference analysis and final recommendation generation are on a
 tested **never-cheap-route** list. A third cost-routed site is stretch work and
-requires its own fixtures, labels and approval.
+requires its own fixtures, labels and supervisor approval.
 
 WP7 owns provider health and tool scoping. Any tools entering `LLMRequestV1` are
 the complete WP7 `ScopedToolCatalogV1`, not a second look-alike schema. WP5 may
@@ -130,8 +132,7 @@ its trace adapter; it does not choose providers, retry or charge usage.
 
 ### Two tool shapes, not one — check this before you design the projection
 
-MetaRec does not use OpenAI function calling everywhere, and this trips people
-up. There are exactly two shapes today, and `LLMToolProjectionV1` has to render
+MetaRec does not use OpenAI function calling everywhere. There are exactly two shapes today, and `LLMToolProjectionV1` has to render
 into both:
 
 | Shape | Where | How the tool list reaches the model | How the answer is checked |
@@ -147,7 +148,7 @@ Consequences you should design for rather than discover late:
   the seven domains.
 - `_GATHER_TUNABLE_PARAMS` in `llm_service.py` is a second hardcoded description
   of the tool surface, parallel to `tool_registry.ToolSpec.input_schema` and to
-  `agent_plan.SYSTEM_PROMPT`'s `[可用工具]` block. Three copies of the same facts
+  `agent_plan.SYSTEM_PROMPT`'s `[可用工具]` ("available tools") block. Three copies of the same facts
   is exactly the drift WP7's single catalog is meant to remove; say in your
   Interim Report which of them your projection becomes the source for.
 - "Tool visibility" on the generic path therefore means *which names appear in
@@ -348,7 +349,7 @@ safe validation and accounting.
    enforce cost/token/attempt budgets, expose per-tag/per-provider totals, and
    provide enrollment flags and a kill switch.
 7. **D6 — Low-risk cost policy.** Inventory spend first, then compare current
-   baseline, cheap-only, always-strong, heuristic cheap-first and the proposed
+   baseline, always-cheap, always-baseline, heuristic cheap-first and the proposed
    validated cheap-first route on identical site-specific fixtures.
 8. **D7 — Replay and regression report.** One offline command emits per-case
    outcomes, aggregate quality/validity/cost/latency, paired confidence
@@ -387,7 +388,7 @@ safe validation and accounting.
 | **Accept** | On at least 500 structured fixture executions, no malformed, schema-invalid, semantically invalid or out-of-scope tool result is released; report the binomial upper bound rather than claiming universal zero risk |
 | **Accept** | Unknown/high-risk tags and itinerary-bearing versions of the two low-risk tags take the baseline route in 100% of contract tests |
 | **Accept** | The WP7 scoped-tool invariant has zero reintroduced tools across normal, stale-health and outage fixtures |
-| **Accept** | For each enrolled site, report the paired quality–cost curve and CI against current, always-cheap and always-baseline routes; released quality must satisfy the supervisor-frozen non-inferiority margin. A 25% per-site saving is the directional target, not a post-hoc pass rule; an honest null result is acceptable when every systems/safety criterion is met |
+| **Accept** | For each enrolled site, report the paired quality–cost curve and confidence interval against current, always-cheap and always-baseline routes; released quality must satisfy the supervisor-frozen non-inferiority margin. A 25% per-site saving is the directional target, not a post-hoc pass rule; an honest null result is acceptable when every systems/safety criterion is met |
 | **Accept** | Gateway-only p95 overhead is at most 10 ms on the declared fake-provider benchmark; accepted-cheap, retry, repair and escalation end-to-end p50/p95 are reported separately |
 | **Stretch** | A FrugalGPT-style learned correctness scorer and calibrated threshold replaces the heuristic acceptance policy for one site |
 | **Stretch** | A RouteLLM-style pre-generation router is evaluated at the same held-out quality bound |

@@ -2,12 +2,14 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 2 |
 | **Difficulty** | medium (●●●○○) |
 | **Student strengths developed** | data modelling, entity resolution, transactional storage, MCP tool design, agent integration, retrieval evaluation |
-| **Consumes** | WP7 `POIObservationBatchV1`; a fixture producer is supplied so WP6 never waits for WP7 |
+| **Consumes** | WP7 `POIObservationBatchV1`; you build your own fixture producer in D1, so WP6 never waits for WP7 |
 | **Headline metrics** | idempotent ingestion, duplicate/merge quality, local-search NDCG@10, MCP contract correctness and p95 latency |
 
 ## Background and why choose this project
@@ -56,7 +58,7 @@ deterministically into MetaRec's existing `RecommendationItem` shape.
 - **WP6 owns persistence:** schema migrations, cross-batch identity, upsert,
   merge audit, retention/deletion and local search.
 - WP7 links are hints, not truth. WP6 must be able to ingest a raw valid batch
-  from the supplied fixture producer and make its own persistent identity
+  from your own D1 fixture producer and make its own persistent identity
   decision.
 - Core storage is a project-local SQLite database in WAL mode behind a repository
   interface. A PostgreSQL implementation is stretch work; WP6 must not add its
@@ -378,24 +380,22 @@ your supervisor first.
 Local descriptions or retained provider text are not inserted into an LLM
 prompt, and the result is not mislabelled as Google Maps/Yelp data. The facades
 are **standalone-only in v1**, and that gate is yours: an itinerary execution
-never resolves or dispatches a `local.*` facade. Enabling them for itinerary is
-a later supervisor-owned decision.
+never resolves or dispatches a `local.*` facade. Enabling them for itinerary is out of scope for this project.
 
-**Facade visibility is a self-owned gate — WP6 does not wait for WP7 here.**
+**Facade visibility is a gate you own yourselves.**
 The facades are advertised only when (a) the feature flag is on, (b) WP6's own
 cached probe — MCP transport handshake, `list_tools` entry and pinned schema
 hash under a bounded deadline — last succeeded, and (c) the execution context is
 standalone. The gate is re-checked at dispatch, so a server that dies after
 planning returns a typed failure, and a public-provider outage does not by
-itself hide a healthy local tool. When WP7's health overlay lands, the same
-probe registers there too and WP7's catalog re-excludes the facades from
-itinerary requests — welcome defense in depth, but **not** an acceptance
-dependency of this project.
+itself hide a healthy local tool. If WP7's provider-health layer is also merged, your probe can register there
+as a second check. That integration is optional and is **not** part of your
+acceptance.
 
 For ingestion, a feature-flagged asynchronous `poi_observation_sink` is invoked
 at the generic/restaurant graph-to-service boundary once a provider batch is in
-`POIObservationBatchV1` form — produced by WP7's layer when it lands, and by
-your own D1 fixture producer until then. It is not called inside the synchronous ToolRegistry worker and
+`POIObservationBatchV1` form — produced by your own D1 fixture producer in all tests, and by WP7's layer if
+it is merged. It is not called inside the synchronous ToolRegistry worker and
 therefore cannot extend a provider's physical timeout or cause its call to be
 retried. The sink records successful, empty and failed batches (the latter have
 `provider_errors` and zero observations), uses `batch_id` for idempotency, and
@@ -414,8 +414,8 @@ feeds the ingestion contract. Successful, empty and failed **external** recalls
 remain recorded as required above.
 
 The adapter is feature-flagged. With it disabled or the local MCP server down,
-the current online path is unchanged. Itinerary code is not modified; any later
-itinerary use is supervisor-owned after acceptance.
+the current online path is unchanged. Itinerary code is not modified, and itinerary use is out of scope for this
+project.
 
 ## Deliverables
 
@@ -465,8 +465,7 @@ understanding, contracts, baseline evidence and experiment plan are complete.
 - Compare exact-native-ID, normalized-name+distance, the current within-run
   heuristic, and the proposed staged resolver. Two things to know before you
   wire that third arm up: the "current within-run heuristic" is
-  `generic_graph._same_recommendation` + `_merge_recommendation_items`, and it
-  exists for **hotel and attraction only** — the restaurant path
+  `generic_graph._same_recommendation` + `_merge_recommendation_items`, and among the three POI domains it exists for **hotel and attraction only** — the restaurant path
   (`restaurant_graph.py`) has no de-duplication at all, and `gmap.source_matcher`
   is a `passthrough` stub that is filtered out of the allowlist. So for
   restaurant, run that arm as a *ported* heuristic and label it as such; for
@@ -498,7 +497,7 @@ understanding, contracts, baseline evidence and experiment plan are complete.
 | **Accept** | Facade tests prove `max_results -> limit`, fixed domain, paired `anchor_lat/anchor_lng -> center`, `radius_meters -> radius_m`, and text-only `location`; generic hotel/attraction results pass current strict API validators, with string-valued `source`/`why` and no invented item IDs |
 | **Accept** | The self-owned gate hides both facades before the LLM whenever the flag is off or the cached MCP handshake/schema probe fails, restores them only after a fresh successful probe, and is re-checked at dispatch |
 | **Accept** | Replaying local MCP output into the sink returns `SELF_INGEST_FORBIDDEN` and leaves entity/source/recall counts and `last_seen_at` unchanged |
-| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, no itinerary execution ever resolves or dispatches a `local.*` facade (self-owned context gate; WP7's catalog exclusion is later defense in depth, not a dependency) |
+| **Accept** | Feature-off MetaRec outputs are unchanged; MCP-down tests fall back without retry loops; with the feature on, no itinerary execution ever resolves or dispatches a `local.*` facade (the context gate is yours; any WP7 check is optional extra protection) |
 | **Stretch** | Restaurant-serving facade with its frozen deterministic `local_restaurant_projection`, passing the standalone path's strict validators |
 | **Stretch** | Learned/fuzzy pair scoring with an ambiguity review queue/UI |
 | **Stretch** | Cursor pagination with snapshot-bound tokens and `CURSOR_EXPIRED`/`INVALID_CURSOR` semantics |

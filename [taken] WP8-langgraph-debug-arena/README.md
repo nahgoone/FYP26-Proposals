@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 2 |
@@ -30,8 +32,6 @@ baseline and can spend their effort on deeper observability and information
 design rather than building an admin application from scratch.
 
 ## Current baseline: useful, but not a node trace
-
-The proposal must describe the current system accurately.
 
 - `MetaRec-ui/src/ui/DebugArena.tsx` can create, list and open debug runs, show
   status, events and artifacts, display raw JSON, and request an explanation.
@@ -106,8 +106,7 @@ unchanged. Existing polling is the required delivery path; Server-Sent Events
 Permitted work is limited to a small trace module, reviewed graph-runner config
 plumbing, internal debug storage/API, Debug Arena types/components and tests.
 The current graph invocation inventory is below. Check the third column first —
-it decides how much plumbing each runner needs, and it is the single most common
-surprise in this project.
+it decides how much plumbing each runner needs.
 
 | Runner | Who calls it | Config passed to `ainvoke` today |
 |---|---|---|
@@ -126,8 +125,7 @@ work, not as a detail.
 **These are not LangGraph subgraphs.** Each of the five is a separately compiled
 graph that ordinary Python code invokes; none is registered as a node inside
 another. That means LangGraph's own subgraph machinery — `subgraphs=True` on the
-streaming APIs, dotted namespace paths — will *not* link them for you, and
-looking for it is a dead end. Parentage has to come from the callback
+streaming APIs, dotted namespace paths — will *not* link them for you. Parentage has to come from the callback
 `run_id`/`parent_run_id` chain plus the config you propagate yourself.
 
 The relationships also differ, and your parent/child coverage metric should say
@@ -518,7 +516,7 @@ silent approximation in the core diff.
    may poll at the current 1.5-second cadence, back off for terminal runs, and
    fetch until `has_more=false` without reordering or duplicating events.
 
-### The existing store cannot meet invariant 5 — plan to replace it
+### The existing store cannot meet design item 5 (Atomic store) — plan to replace it
 
 Open `DebugTraceStorage` in `internal/debug/router.py` in week 1. It keeps
 **one JSON file per run** under `MetaRec-backend/debug_traces/<run_id>.json`,

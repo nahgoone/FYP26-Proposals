@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **团队人数** | 2 人 |
@@ -19,8 +21,6 @@
 MetaRec 已经具有内部 Debug Arena，因此学生可以从真实 baseline 出发，把时间投入到更深入的可观测性和信息设计，而不必从零重建管理端应用。
 
 ## 当前 baseline：已有用途，但不是真正的节点 trace
-
-proposal 必须准确描述现状。
 
 - `MetaRec-ui/src/ui/DebugArena.tsx` 已能创建、列出和打开 debug run，展示状态、events、artifacts 与原始 JSON，并请求解释。run 进行时，浏览器每 1.5 秒读取一次记录。
 - `MetaRec-backend/internal/debug/router.py` 当前轮询 task projection，并记录 `status`、`progress`、`message` 和 `stage` 等变化。这些是**粗粒度 task/debug events**。
@@ -55,7 +55,7 @@ proposal 必须准确描述现状。
 
 允许修改的范围仅包括小型 trace module、经过审查的 graph runner config 传递、internal debug storage/API、Debug Arena types/components 以及测试。当前 graph invocation 清单为：
 
-先看第三列——它决定了每个 runner 需要多少管道工作，也是本项目最常见的一个意外。
+先看第三列——它决定了每个 runner 需要多少管道工作。
 
 | Runner | 谁调用它 | 目前传给 `ainvoke` 的 config |
 |---|---|---|
@@ -73,7 +73,7 @@ proposal 必须准确描述现状。
 **这些不是 LangGraph subgraph。** 五张图各自独立编译，由普通 Python 代码调用，
 没有任何一张被注册为另一张图里的 node。这意味着 LangGraph 自带的 subgraph 机制
 ——streaming API 上的 `subgraphs=True`、带点的 namespace 路径——**不会**帮你把它们
-串起来，去找这条路是死胡同。父子关系只能来自 callback 的 `run_id`/`parent_run_id`
+串起来。父子关系只能来自 callback 的 `run_id`/`parent_run_id`
 链，加上你自己传播的 config。
 
 它们之间的关系也不一样，你的 parent/child 覆盖率指标要区分清楚：
@@ -345,7 +345,7 @@ comparison endpoint 接受 `GraphTraceDiffRequestV1`：
 5. **原子 store。** sequence 分配和 append 必须处于同一个 per-trace critical section 或 transaction 中。并发 callback 不得执行无锁 read-modify-write。条件允许时持久化 terminal marker；restart 后将 unmatched start 恢复为 `incomplete`。
 6. **分页 API。** 只返回 supplied sequence cursor 之后的 event。UI 可保持现有 1.5 秒 cadence，run 终止后退避，并持续读取至 `has_more=false`，且不能重排或重复 event。
 
-### 现有存储满足不了 invariant 5——请按"要换掉它"来排期
+### 现有存储满足不了设计第 5 条（Atomic store）——请按"要换掉它"来排期
 
 第一周就把 `internal/debug/router.py` 里的 `DebugTraceStorage` 打开看。它是
 **一个 run 一个 JSON 文件**，放在 `MetaRec-backend/debug_traces/<run_id>.json`，

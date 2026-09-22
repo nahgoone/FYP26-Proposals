@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **团队人数** | 2 人 |
@@ -19,7 +21,7 @@ provider 可能返回 malformed data，而一分钟前还健康的服务下一�
 字段来源也会变得不清晰。
 
 本项目在召回边界上同时处理这两个实际问题。学生将学习 API health modelling、
-缓存测活、安全 tool scoping、故障恢复、schema normalization、record linkage、
+缓存健康探测、安全 tool scoping、故障恢复、schema normalization、record linkage、
 cluster evaluation、provenance，以及可复现的线上/离线实验。本题适合希望同时
 理解 Agent 基础设施和推荐系统数据质量的学生。
 
@@ -38,7 +40,8 @@ adapter 直接返回 `{"matches": [], "status": "passthrough"}`，并且
 `restaurant_graph._allowed_tools` 明确把它从 allowlist 里剔除了。
 
 所以对你要评测的 Google Maps × Yelp 餐厅 corpus 来说，诚实的现状 baseline 就是
-**完全不合并**。这其实是好消息——B0 很干净——但这意味着你不能把提升报成"相对
+**完全不合并**。这其实是好消息，因为它给了你一个干净的"不合并"
+baseline（B0），但这意味着你不能把提升报成"相对
 某个已有 matcher"，并且应当把 `generic_graph._same_recommendation` 当作**邻近
 领域的设计参考**，而不是你要打败的对象。
 
@@ -79,8 +82,8 @@ Availability 与 scoping 覆盖两条共享召回路径：
    `[可用工具]` 段落的自然语言说明，另一遍是作为真实 `tools=` 参数传给 SDK 的
    `TOOLS` 常量。两者都必须在调用**之前**由 scoped catalog 生成，而且必须来自
    **同一个** catalog。只在 LLM 选择失效工具以后才过滤 plan 并不合格，但现有的
-   post-plan allowlist（`restaurant_graph._allowed_tools`）仍作为 defense in
-   depth 保留。
+   post-plan allowlist（`restaurant_graph._allowed_tools`）仍作为纵深防御（defense in
+   depth）保留。
 2. **Generic active-resolve 路径。** 这条路径**不使用** SDK function calling，
    所以不要去找什么 `tools=` 参数来过滤。工具列表是由
    `llm_service.propose_gather_action` 依据 `_GATHER_TUNABLE_PARAMS` 表，
@@ -98,11 +101,11 @@ physical provider。被正式评测的 live retrieval 与实体解析 corpus 则
 
 本项目只拥有 **单次请求、内存/batch-local** matching。它不创建数据库、不
 分配跨请求持久 canonical POI ID，也不暴露 MCP server。下游 local-POI MCP
-项目独占 persistence、migrations、跨召回 upsert/identity 与 search。该项目
+项目（WP6）独占 persistence、migrations、跨运行 upsert/identity 与 search。该项目
 从 WP7 接收的唯一 ingestion contract 是 `POIObservationBatchV1`。
 
 WP5 接收已经 scoped 的 tool catalog，并且只能保持或缩小它；参见
-[LLM 服务管理契约](../WP5-llm-service-management/README-zh.md)。WP8 可以观察
+[LLM 服务管理契约](../%5Btaken%5D%20WP5-llm-service-management/README-zh.md)。WP8 可以观察
 health/scope/retrieval，但仅限 WP8 trace context active 时，WP7 通过
 `TraceEventSinkV1` 发出冻结的 sanitized `tool_scope`/`tool_health` metadata；
 WP8 把它映射到既有 node/tool lifecycle event，且不得改变 policy。
@@ -305,7 +308,7 @@ WP5 或 LLM 推断限制，也不会修改现有 itinerary 链路。
 ```
 
 Normative 顶层 wire shape 与 WP6 ingestion shape 完全相同；禁止新增顶层字段。
-`extensions.p4_policy` 包含 `status`（`success`、`partial`、`empty` 或
+`extensions.retrieval_policy` 包含 `status`（`success`、`partial`、`empty` 或
 `failed`）、`execution_context`、`registry_version`、
 `health_snapshot_id`、`scoped_catalog_id`、warnings 与 `source_runs`。每个
 source run 包含 `run_id`、`tool_name`、`provider_id`、`started_at`、
@@ -343,7 +346,7 @@ provider value 和 policy version。WP6 导入完全相同的语义，且不比�
 `provider_id`、`tool_name`、code、retryability、`occurred_at` 与安全 detail。
 
 WP7 的可选 cluster views 放在
-`extensions.p4_entity_resolution = {match_groups, canonical_records}`。Match
+`extensions.entity_resolution = {match_groups, canonical_records}`。Match
 group 含 batch-local group ID 与 member observation IDs；canonical record 含
 batch-local entity ID、member IDs 与 value-plus-source fields，字段冲突必须
 保留而非静默平均。这两种 ID 都不是 durable POI identity，observation 中也
@@ -367,7 +370,7 @@ WP6 也必须以 `SELF_INGEST_FORBIDDEN` 拒绝错误的自写回 batch。
 | `contract` | `provider_schema_error`、`normalization_error`、`snapshot_not_permitted` |
 | `entity` | `blocking_miss`、`match_conflict`、`cluster_conflict`、`missing_identity_fields` |
 
-存放在 `extensions.p4_policy.status` 的状态按下述语义解释。`success` 表示所有
+存放在 `extensions.retrieval_policy.status` 的状态按下述语义解释。`success` 表示所有
 attempted source 完成，且至少输出一个 observation。
 `partial` 表示至少有一个 usable observation，同时至少有一个 source error。
 `empty` 表示所有 attempted source 都有效完成，但 observation 为零。`failed`
@@ -521,8 +524,7 @@ pairs 不是独立样本。
 | Handover | S2 w11–13 | Operations/rollback guide 与 demo | Reproducibility package、data sheet、report 与 error taxonomy |
 
 两名成员都要审核 tool ownership、health-policy thresholds、match definitions 与
-最终报告。S1 第 1–6 周明确计入系统理解和 baseline reproduction；Interim
-Report 不是额外的无工时阶段。
+最终报告。S1 第 1–6 周明确计入系统理解和 baseline reproduction；准备 Interim Report 的工作量已经算在计划工时里。
 
 ## 挑战与保护措施
 

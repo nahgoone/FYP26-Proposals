@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 1 人 |
@@ -21,7 +23,7 @@
 
 项目不替换 Amazon/SerpAPI-style retrieval，不抓商品，不预测价格，不修改 routing/itinerary，也不生成无依据 product attribute。只排序冻结候选，并在现有 normalisation 后接入。离线研究只需一个冻结 Amazon Reviews 2023 category/subset。
 
-## 旧实现策略与 baselines
+## 现有实现策略与 baselines
 
 保留当前 provider query、enrichment、normalisation、deduplication 与 generic ranking 作为 feature-off **B0**，不删除。
 
@@ -68,7 +70,7 @@
 | `occurred_at` | 服务端记录时间 |
 
 **这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
-（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+，你 pin 的 commit 里就有。注册用户会在每张
 generic 结果卡片下看到 **Save / Not interested / Purchased** 三个 chip，游客看不到。
 不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
 
@@ -115,7 +117,7 @@ Ranked ID 唯一且属于 input。必需 components 为 `eligibility`、`text_re
 
 ## 商品 ID、价格与严格 API 接入
 
-优先 ASIN，其次稳定 provider product ID，最后才是保守规范化 `(brand, model)`；不能只按 title merge。价格是带 parser provenance 的 typed `(amount, currency)`。缺失或解析失败是 `unknown`，绝不是零。带 maximum budget 时，只有使用冻结 exchange-table version 才可比较不同 currency；否则 strict mode 明确排除。Evaluator 使用一种声明 currency。
+优先 ASIN，其次稳定 provider product ID，最后才是保守规范化 `(brand, model)`；不能只按 title merge。价格是带 parser provenance 的 typed `(amount, currency)`。缺失或解析失败是 `unknown`，绝不是零。带 maximum budget 时，只有使用冻结 exchange-table version 才可比较不同 currency；否则 strict mode 明确排除并给出 reason code。Evaluator 使用一种声明 currency。
 
 Adapter 插入 provider normalisation/deduplication 后、当前 top-10/public projection 前。只能重排或排除 input candidate，join 回未改 internal item，并验证现有严格 `RecommendationItemAPI`。Score/component 留在 server experiment metadata 或 Debug Arena，不增加 public field。
 
@@ -145,7 +147,7 @@ Feature flag `METAREC_PRODUCT_RANKER` 只接受 `legacy|domain_v1`，默认 `leg
 3. **D2 — Baselines。** 复现 B0，仅在 development data 调优 text/popularity 与一个可行 collaborative baseline。
 4. **D3 — M2 ranker。** Hard constraint engine、complex-query/attribute features、hybrid score、cold fallback、reason codes 和 ablation。
 5. **D4 — 接入。** Contracts、对已落地 item-interaction 接缝的读取 adapter、feature flag、strict projection、fallback、network-free tests。
-6. **D5 — 评测。** 一条命令报告、逐 case artifact、user-bootstrap CI、keyword/complex 与 head/tail slice、latency、live smoke。
+6. **D5 — 评测。** 一条命令报告、逐 case artifact、user-bootstrap 置信区间（confidence interval）、keyword/complex 与 head/tail slice、latency、live smoke。
 
 建议进度：S1 1–4 周系统/数据审计，5–8 周 B0/B1，9–13 周 M2；S2 1–5 周接入/constraint fixtures，6–10 周评测，11–13 周报告。
 

@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 1 人 |
@@ -21,7 +23,7 @@
 
 系统只排序现有音乐 provider 已经返回的候选。它不训练生成式音乐模型、不抓取新 catalogue、不修改 domain routing 或 itinerary，也不能把公开数据集用户冒充 MetaRec 用户。小型 SASRec 实验是 stretch；确定性的长短期 hybrid 是必做方法。
 
-## 旧实现策略与 baselines
+## 现有实现策略与 baselines
 
 保留现有 music provider、normalisation、deduplication 与 generic ranking 作为冻结 baseline，不删除。
 
@@ -68,7 +70,7 @@
 | `occurred_at` | 服务端记录时间 |
 
 **这条接缝已经存在——你是消费它，不是去造它。** MetaRec 已经自带了 item 级交互的存储和 UI
-（`feat/itinerary` 分支上的 commit `f9276a9`，"item-level interaction seam"）。注册用户会在每张
+，你 pin 的 commit 里就有。注册用户会在每张
 generic 结果卡片下看到 **Save / Not interested / Played** 三个 chip，游客看不到。
 不要再加第二个控件或第二张表，也不要把结果级的 `/api/feedback` 改名冒充 item feedback——它依然没有 item id。
 
@@ -164,7 +166,7 @@ python -m eval.domain_ranker --domain music --fixture eval/music_v1.jsonl \
 
 - Feature-off 的 B0 response 和当前 strict API fixture 完全不变。
 - ranked/excluded ID 不越出输入，无 current hard constraint violation，所有确定性测试无需联网。
-- M2 的 NDCG@10 相对 B0 与所选 B1 中较强者，其 user-bootstrap improvement 超过导师预先冻结的最小效果；5% relative lift 只是方向性目标。
+- M2 的 NDCG@10 相对 B0 与所选 B1 中较强者，其 user-bootstrap improvement 超过导师预先冻结的最小效果；5% relative lift 只是方向性目标，不是事后判定是否通过的标准。
 - 长短期消融能解释声明的 history 与 new-artist slice 上的提升；不能用单一 accuracy 隐藏 coverage 和 novelty。
 - 在声明硬件和 100 candidates 条件下 ranker-only p95 ≤20 ms；cold/sparse history 始终返回合法 fallback。
 

@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **团队人数** | 3 人 |
@@ -23,7 +25,7 @@ MetaRec 已经保存跨会话用户画像，并在部分推荐链路中使用。
 
 必做实验仅覆盖已登录用户、英文、独立的餐厅与电影推荐。Schema 应可扩展至其他 domain，但行程规划、其他 domain、静默写入、模型微调和通用向量数据库均不在范围内。现有 profile API 与 legacy memory 全程保留。
 
-## 三篇现有论文究竟能提供什么
+## 这些论文能提供什么、不能提供什么
 
 - **LaMP 是最可迁移的方法。** 它的 query-aware profile retrieval 和受控个性化 baseline 可直接启发本项目的检索器；但 LaMP 不是可变的对话事实库，也没有定义纠错或删除。
 - **MemGPT 只提供局部架构启发。** 有限工作上下文、分层记忆和分页检索值得借鉴；本项目不采用模型自主写入，任何持久化都必须得到用户明确确认。
@@ -71,7 +73,7 @@ Predicate 来自版本化 allow-list，并声明单值/多值 cardinality 与 JS
 
 每条事实至少保存稳定 `fact_id`、认证 owner、domain、predicate、类型化 value、规范化文本、polarity、有效期、status、confidence、source type、conversation/message IDs、受限 evidence、冲突/替代关系、时间戳以及 schema/policy version。每次变更追加最小 audit event。
 
-删除必须从 active row、索引、cache 与派生 context 中清除 value/evidence。为防止 replay 复活，只允许保留不含原值与证据的 opaque tombstone。若唯一来源 conversation 被删除，复制的 evidence 与索引也必须清除；只有用户后来独立重新确认的事实才可保留 value，并标记 `user_reconfirmed` provenance。
+删除必须从 active row、索引、cache 与派生 context 中清除 value/evidence。为防止 replay 复活，只允许保留一个 opaque tombstone（删除标记），其中只有防止复活所需的 ID 与删除元数据，不含原值与证据。若唯一来源 conversation 被删除，复制的 evidence 与索引也必须清除；只有用户后来独立重新确认的事实才可保留 value，并标记 `user_reconfirmed` provenance。
 
 ## 完整输入输出契约
 

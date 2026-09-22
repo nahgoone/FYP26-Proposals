@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 3 students |
@@ -26,8 +28,7 @@ ideas apply to assistants, customer-support agents and any long-running agent
 that personalises its behaviour.
 
 MetaRec already stores a cross-session profile and uses it during some
-recommendation flows. That implementation is the required legacy baseline, not
-something students must rediscover. System tracing and baseline reproduction
+recommendation flows. That implementation is the required legacy baseline, not something students must rediscover. System tracing and baseline reproduction
 are explicitly counted as project work.
 
 ## Research question and project boundary
@@ -226,7 +227,8 @@ The only permitted precedence is:
 
 Hard filters run after fusion and before ranking. Memory can strengthen but
 never relax the current request. Output fields must be accepted by the existing
-restaurant/movie preference schema or be dropped with a warning.
+restaurant/movie preference schema or be dropped with a warning; untyped
+fields never leak into graph state.
 
 Add owner-authorised endpoints for proposal, confirmation, fact list/update/
 delete and query/preview. Existing profile GET/PUT continues transactionally,

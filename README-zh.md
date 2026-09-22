@@ -2,8 +2,8 @@
 
 **简体中文** | [English](README.md)
 
-本合集包含 10 个围绕 MetaRec 的工程研究型 FYP。此次修订合并了重复的运行时工作，
-只保留拥有清晰系统接缝的题目，并把每个非 POI 推荐领域拆成可独立考核的一人项目。
+本合集包含 10 个围绕 MetaRec 的工程研究型 FYP。每个题目都在现有系统中有清晰的接入点，
+每个非 POI 推荐领域都是可独立考核的一人项目。
 
 这些题目不只是给 MetaRec 增加功能，也希望吸引学生学习可靠 AI 系统、数据工程、
 可观测性、记忆、信息检索或推荐系统评测，并最终获得可演示的完整组件，而非孤立 notebook。
@@ -13,39 +13,23 @@
 | ID | 题目 | 人数 | 主要能力提升 |
 |---|---|:---:|---|
 | [WP0](WP0-podcast-recommendation/README-zh.md) | 将播客推荐作为新领域 | 1 | 端到端领域扩展、provider 融合、身份与排序 |
-| [WP1](WP1-music-recommendation/README-zh.md) | 会话感知的音乐推荐 | 1 | 顺序推荐及短期/长期兴趣融合 |
-| [WP2](WP2-movie-recommendation/README-zh.md) | 面向冷启动的混合电影/电视剧推荐 | 1 | 协同/内容混合排序和冷启动评测 |
-| [WP3](WP3-book-recommendation/README-zh.md) | 冷启动与多样性图书推荐 | 1 | 身份、混合排序及准确率—多样性权衡 |
-| [WP4](WP4-product-recommendation/README-zh.md) | 约束感知的商品推荐 | 1 | 复杂查询排序、硬约束和可解释性 |
-| [WP5](WP5-llm-service-management/README-zh.md) | 多来源 LLM 服务管理层 | 2 | provider 适配、预算、结构化输出验证、有界重试和 usage 记账 |
-| [WP6](WP6-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 2 | 数据库设计、跨召回身份、事务写入、MCP 和本地检索 |
-| [WP7](WP7-entity-resolution/README-zh.md) | 感知可用性的 POI 召回与实体解析 | 2 | provider 测活、LLM 调用前工具 scoping、单次规范化和真实 API 评测 |
-| [WP8](WP8-langgraph-debug-arena/README-zh.md) | Debug Arena 中的 LangGraph 推荐链路可视化 | 2 | 事件埋点、嵌套 graph trace、脱敏和交互调试 |
+| [WP1](%5Btaken%5D%20WP1-music-recommendation/README-zh.md) | 会话感知的音乐推荐 | 1 | 顺序推荐及短期/长期兴趣融合 |
+| [WP2](%5Btaken%5D%20WP2-movie-recommendation/README-zh.md) | 面向冷启动的混合电影/电视剧推荐 | 1 | 协同/内容混合排序和冷启动评测 |
+| [WP3](%5Btaken%5D%20WP3-book-recommendation/README-zh.md) | 冷启动与多样性图书推荐 | 1 | 身份、混合排序及准确率—多样性权衡 |
+| [WP4](%5Btaken%5D%20WP4-product-recommendation/README-zh.md) | 约束感知的商品推荐 | 1 | 复杂查询排序、硬约束和可解释性 |
+| [WP5](%5Btaken%5D%20WP5-llm-service-management/README-zh.md) | 多来源 LLM 服务管理层 | 2 | provider 适配、预算、结构化输出验证、有界重试和 usage 记账 |
+| [WP6](%5Btaken%5D%20WP6-local-poi-mcp/README-zh.md) | 本地 POI 记忆与 MCP 检索服务 | 2 | 数据库设计、跨运行身份、事务写入、MCP 和本地检索 |
+| [WP7](WP7-entity-resolution/README-zh.md) | 感知可用性的 POI 召回与实体解析 | 2 | provider 健康检查、LLM 调用前工具 scoping、单次规范化和真实 API 评测 |
+| [WP8](%5Btaken%5D%20WP8-langgraph-debug-arena/README-zh.md) | Debug Arena 中的 LangGraph 推荐链路可视化 | 2 | 事件埋点、嵌套 graph trace、脱敏和交互调试 |
 | [WP9](WP9-preference-memory/README-zh.md) | 经确认、具时间语义的偏好记忆 | 3 | 事实生命周期、冲突/遗忘、query-aware retrieval 和推荐评测 |
 
-**计划总容量：16 人。** 每个目录均包含一份独立英文 proposal 和一份独立简体中文版。
-
-## 本次调整
-
-- 原 P1、P10 及 P2 中可复用的 fixture/replay 部分合并为一个两人 LLM 管理项目；
-  原通用 quality harness 不再作为独立学生依赖。
-- WP7 现在负责在线 POI provider 测活、动态工具可见性以及单次召回内的规范化/实体解析，
-  不拥有持久数据库。
-- WP6 是新的两人项目，独占获准数据的跨召回 POI 持久化、去重、provenance 和本地
-  MCP 检索服务。其 v1 通过两个 MCP facade（自持可见性 gate 之后）提供酒店/景点；
-  restaurant 服务、模糊匹配、cursor 分页和 Postgres 均为拓展项。
-- WP9 仍为三人项目，但明确三篇论文角色：LaMP 提供检索思路，MemGPT 只提供有界记忆
-  架构启发，LoCoMo 提供评测/数据构造启发；不再声称三者都是可以直接部署的方法。
-- WP8 改为在现有 Debug Arena 中采集和展示真正的 LangGraph 推荐链路事件，不再做
-  泛化 trace viewer。
-- 播客保留为额外新领域；已经可执行的四个非 POI 领域——音乐、电影/电视剧、图书和
-  商品——各自成为一人推荐系统项目。
-- 原 P3、P5、P7 题目退役；保留有用论文后删除所有被取代目录。
+**计划总容量：16 人。** 每个目录均包含一份独立英文 proposal 和一份独立简体中文版。目录名以 `[taken]`
+开头的题目已经有学生选定。各份 proposal 共用的术语见文末[术语表](#术语表)。
 
 ## 共享接缝与所有权
 
 ```text
-在线 POI 工具 -> WP7 测活/scoping + batch 规范化
+在线 POI 工具 -> WP7 健康检查/scoping + batch 规范化
                                       |
                                       v  POIObservationBatchV1
                           WP6 持久 POI 库 -> MCP 本地 POI 检索
@@ -66,8 +50,8 @@ producer 或 adapter，确保能独立开发和验收。
   dispatch 再检查的精确集合。
 - **WP7 负责：** provider health overlay 和 LLM-specific capability projection 之前的
   最大 eligible tool catalog。WP5 不得恢复 WP7 排除的工具。`POIObservationBatchV1`
-  是无状态输出；WP7 不生成跨召回 canonical ID。
-- **WP6 负责：** 跨召回 POI upsert、稳定本地身份、来源保留、merge audit 和 MCP 检索。
+  是无状态输出；WP7 不生成跨运行 canonical ID。
+- **WP6 负责：** 跨运行 POI upsert、稳定本地身份、来源保留、merge audit 和 MCP 检索。
   WP7 给出的链接只是 hint，不是数据库事实。
 - **WP8 负责：** 仅观察与呈现。埋点不能使 graph、工具或 LLM 调用执行两次，也不能
   改变推荐输出。
@@ -153,8 +137,8 @@ py -3.10 -m venv .venv                     # 3.10 对齐 python:3.10-slim 部署
 cd ../MetaRec-ui && npm install
 ```
 
-已知的坑：任何要和 CI 对比的东西都不要用 Python 3.13 跑——我们已经出过一个
-只在 3.10 上复现的 bug（Windows 时钟精度问题）。
+规则：凡是要和 CI 对比的结果，一律用 Python 3.10 跑。Windows 上不同 Python 版本的
+计时精度不同，依赖计时的 bug 可能只在其中一个版本上复现。
 
 ### 第 3 步 — 改任何东西之前，先证明测试是绿的（第 2 天）
 
@@ -171,7 +155,7 @@ cd ../MetaRec-ui && npm test
 
 `docker compose up --build`，打开 `http://localhost:5173`，在你项目涉及的领域
 发一次请求。没见过完整流程的人设计不出接缝。还没有 provider key？请求会降级
-——观察它*如何*降级本身就很有价值。现在就去申请凭据（见上文导师依赖表），
+——观察它*如何*降级本身就很有价值。现在就去申请凭据（见下文导师依赖表），
 不要等到要用的那周。
 
 ### 第 5 步 — 追踪你的链路并写下来（第 1–2 周）
@@ -189,7 +173,7 @@ client 行为）。把"复现它"压缩成一个可以反复执行的脚本：�
 | 项目 | 你的第一条 baseline 命令做什么 |
 |---|---|
 | WP5 | 对一条脚本化请求，数物理 HTTP 尝试数 vs `record_response_usage` 调用数（`LLM_SDK_MAX_RETRIES` 差值） |
-| WP6 | 摄入提供的 fixture batch，diff 两次相同运行（幂等性） |
+| WP6 | 摄入你们自建 fixture producer 产出的 batch，diff 两次相同运行（幂等性） |
 | WP7 | 对 fixtures 跑一次 `capture` 式采集；记录哪些工具被 advertise、哪些被 dispatch |
 | WP9 | 同一条冻结请求分别过 B0（无记忆）和 B1（旧版 profile），diff 两份 prompt |
 | WP8 | 轮询一个 Debug Arena run 并存下原始记录；那份 JSON 就是你不许退化的东西 |
@@ -204,7 +188,7 @@ producer、一个 no-op adapter——带一条契约测试。目的是在改动�
 
 ### 工作约定（所有队伍、整个学年）
 
-- **分支：** `fyp/<项目号>/<主题>`，例如 `fyp/p3/ingest-idempotency`。
+- **分支：** `fyp/<项目号>/<主题>`，例如 `fyp/wp6/ingest-idempotency`。
   绝不直接 commit 到你的来源分支。
 - **Feature flag：** 按 proposal 规定的 `METAREC_*` 命名；缺省即 legacy/关闭；
   非法值在启动时失败，绝不静默放行。
@@ -237,7 +221,7 @@ producer、一个 no-op adapter——带一条契约测试。目的是在改动�
 才可以删除重复的旧 ranking 逻辑。
 
 结果级的 thumbs feedback 不包含 item ID，因此不得冒充 user-item 协同数据。ranker 需要的
-item 级信号是一条 **MetaRec 里已经落地的共享接缝**（commit `f9276a9`，`/api/item-interactions`，
+item 级信号是一条 **MetaRec 里已经落地的共享接缝**（`/api/item-interactions`，
 表 `item_interactions`）：一套存储、一个 UI 控件、一种 `ItemInteractionV1` 投影，WP1–WP4 以完全相同的
 方式消费。学生通过 `item_interaction_repository.list_for_user(...)` 读取它，**不要**再做一份各领域
 自己的副本。这张表第一天是空的，所以在真实事件积累起来之前，核心评测依然立足于公开/冻结数据
@@ -259,7 +243,7 @@ item 级信号是一条 **MetaRec 里已经落地的共享接缝**（commit `f92
 | WP9 | 如果你想用合成人设以外的任何数据，需要伦理审查结论；参与者数据的留存方案；锁定测试前冻结的最小效应量。 | S1 第 3 周 |
 | WP8 | 存储 debug event 时可接受哪份脱敏策略的确认，以及 Debug Arena 的管理员权限。 | S1 第 4 周 |
 | WP0 | 每个播客 provider 在上线前对其条款的批准；只用 fixture 的 adapter 不需要任何批准。 | S1 第 4 周 |
-| WP1–WP4 | 没有阻塞项：item 级交互接缝已经合入（`f9276a9`）。只有当你认为 `ItemInteractionV1` 需要一个无法从 `payload.item`、`result_id` 或 `task_id` 推出的字段时才来问——而且除非四个领域都需要，否则答案多半是"不加"。 | — |
+| WP1–WP4 | 没有阻塞项：item 级交互接缝已经在你 pin 的 commit 里。只有当你认为 `ItemInteractionV1` 需要一个无法从 `payload.item`、`result_id` 或 `task_id` 推出的字段时才来问——而且除非四个领域都需要，否则答案多半是"不加"。 | — |
 
 有两件事导师不会替你做，请据此排期：
 
@@ -320,3 +304,120 @@ schema-valid 和 non-empty rate，不能把这些指标称为“召回率”。L
 
 **工作量假设：** 两个 13 周学期，每位学生每周约 10 小时专注工作。每份 proposal
 均给出与人数匹配的工作量计划。
+
+## 术语表
+
+各份 proposal 都直接使用下列术语，不再重复解释。如果你遇到的术语既不在这里，
+也没有在自己的 proposal 里定义，请在下一次 standup 提出，我们会补进来。
+
+### 项目流程与实验设计
+
+| 术语 | 在本合集中的含义 |
+|---|---|
+| 接缝（seam） | MetaRec 中已有的接入点（一次函数调用、一个 adapter 字段、一张表），你的组件从这里接入，而不必重写周围代码。 |
+| Feature flag | 一个 `METAREC_*` 环境变量，用来开启你的代码。关闭或缺省时行为与原来逐字节一致。 |
+| Fixture / replay | 只采集一次、冻结成文件、反复复用的输入，保证测试不联网。replay 指在这些冻结输入上重新运行系统。 |
+| Pin commit | 记下你研究的那个 MetaRec commit hash，让每一句"代码做了 X"之后都能核对。 |
+| 实验臂（arm） | 对比实验中的一种系统配置，即一个对比组。 |
+| B0、B1、M2 | 实验臂编号。**B** 表示 baseline，**M** 表示你提出的方法。编号在整张表里连续计数，所以没有 M1，因为 1 号已经是 B1。B0 永远是未改动的现有系统。 |
+| 开发集 / 锁定测试集（locked test） | 所有调参都在开发集上做。锁定测试集提前冻结、保持不打开，只在最后评测一次。 |
+| 泄漏（leakage） | 锁定测试集的信息（或按时间切分时"未来"的信息）以任何方式进入训练或调参。一旦发生，结果无效。 |
+| 试点后冻结的阈值 / 最小效应 | S1 先做小规模试点并提出数值目标，导师在打开锁定测试集之前书面确定，看到结果后不能再改门槛。 |
+| 方向性目标（directional target） | 你争取达到的提升幅度，没达到本身不算不通过。 |
+| 非劣效边界（non-inferiority margin） | 事先确定的、相对 baseline 允许的最大下降幅度，在此范围内仍算"不比原来差"。用于目标是更便宜、更快或更安全而不是更好的场景。 |
+| 零效应结果（null result） | 你的方法没有按冻结的幅度超过 baseline。只要实验严谨、如实报告，就可以通过。 |
+| 消融实验（ablation） | 每次去掉或关闭一个组件，衡量它的贡献。 |
+| Bootstrap 置信区间 | 对评测单位有放回地重复抽样，观察指标的分布范围。"按用户 bootstrap"（或按 persona、query）表示整名用户一起抽样，因为同一用户的多行数据不相互独立。 |
+| CI | 有两种含义。紧跟在指标或统计量旁边时指置信区间；在测试和 PR 的语境中指持续集成，即每个 PR 自动运行的测试。 |
+| 拓展项（stretch） | 核心范围之外的可选工作，不做也能通过。 |
+| 数据说明书（data sheet） | 说明数据来源、许可、知情同意、留存和删除的简短文档（参考 Gebru 等人的 *Datasheets for Datasets*）。 |
+| Interim Report、viva | S1 末的中期报告（计分），以及最终答辩。 |
+
+### 排序与检索指标
+
+| 术语 | 含义 |
+|---|---|
+| Recall@K、Precision@K | 相关条目中出现在前 K 名的比例；前 K 名中相关条目的比例。 |
+| NDCG@K | 归一化折损累计增益。相关条目排得越靠前得分越高，支持分级标签（0/1/2），1.0 表示完美排序。 |
+| MRR@K | 平均倒数排名：第一个相关条目排名的倒数的平均值。 |
+| Pooled judging / judged pool | 无法给整个 catalogue 打标，所以把所有对比系统的前若干名合并成一个池，只标注池内条目。此时的 recall 是相对这个池计算的，不是相对真实世界。 |
+| 盲评 0/1/2 标签 | 标注者在不知道条目来自哪个系统的情况下给池内条目打分：0 不相关，1 部分相关，2 相关。 |
+| Qrels | "查询相关性判断"，即存放上述标签的文件。 |
+| Unjudged rate | 系统前 K 名中在池里没有标签的比例。 |
+| 分层（stratified） | 查询集按固定比例覆盖每个重要切片（主题、语言、热门/冷门等）。 |
+| Head / tail | 热门条目与长尾中很少被消费的条目。 |
+| 覆盖率、新颖度、列表内多样性 | 被推荐过的条目占整个 catalogue 的比例；推荐条目有多冷门、出人意料；同一列表内各条目彼此差异有多大。 |
+| Macro-F1 | 先按类别分别算 F1 再取平均，稀有类别与常见类别权重相同。 |
+| p50 / p95 延迟 | 响应时间的中位数和第 95 百分位数。 |
+
+### 推荐方法
+
+| 术语 | 含义 |
+|---|---|
+| 候选召回与排序 | 先低成本地取一批较宽的候选，再仔细排序。WP1–WP4 的 ranker 接缝就是第二阶段。 |
+| 冷启动（cold start） | 几乎没有交互历史的用户或条目。 |
+| 隐式反馈（implicit feedback） | 收藏、播放等行为信号，区别于显式评分。 |
+| BM25 | 搜索引擎常用的经典关键词匹配相关性分数。 |
+| MostPopular | 给所有人推荐交互最多的条目，是出人意料地强的 baseline。 |
+| ItemKNN | 推荐与用户交互过的条目相似的条目，相似度来自共同交互。 |
+| EASE | Steck 提出的 "Embarrassingly Shallow Autoencoder"：有闭式解的线性 item-item 模型，是稀疏数据上很强的 baseline。 |
+| BPR | Bayesian Personalized Ranking：让已交互条目排在未交互条目之前，从隐式反馈中学习。 |
+| SASRec、LightGCN | 基于自注意力的下一条目预测模型，以及基于图的协同过滤模型，相关阅读清单中有原文。 |
+| MMR、xQuAD | 在相关性和多样性之间权衡的重排方法，会惩罚与已选条目过于相似的条目。 |
+| 校准后的流行度（calibrated popularity） | 经过缩放（例如取 log 后在开发集上做 min-max）的流行度分数，使它能与其他分数分量相加。 |
+| Fold-in | 在不重新训练的前提下，用新用户的交互在已训练模型上计算其向量。 |
+| Leave-last-out | 把每个用户最后一次（或最后两次）交互留作测试目标。 |
+
+### 实体解析
+
+| 术语 | 含义 |
+|---|---|
+| 实体解析（entity resolution） | 判断不同来源的记录是否描述同一个真实对象。 |
+| Blocking、blocker recall | 先用低成本规则挑出值得比较的记录对；真实匹配中通过这一步的比例。 |
+| Pairwise precision / recall / F1 | 在"预测为匹配的记录对"上计算的指标。 |
+| B³（B-cubed） | 逐条记录计算的簇级 precision/recall，能暴露 pairwise 指标看不出的误合并。 |
+| 误合并 / 漏合并 | 把两个不同的真实实体并成一个；没有把同一实体的两条记录并起来。 |
+| 按实体互不重叠切分 | 任何真实实体的记录都不会同时出现在开发集和测试集中。 |
+| Canonical record、provenance | 同一实体合并后的记录；记录每个字段来自哪个来源的溯源信息。 |
+
+### 可靠性与系统
+
+| 术语 | 含义 |
+|---|---|
+| POI | Point of interest，兴趣点，例如餐厅、酒店、景点。 |
+| MCP | Model Context Protocol，一种向 LLM 客户端暴露工具和数据的开放协议。 |
+| Provider | 提供数据的外部 API（SerpAPI、TikHub、TMDB 等）或 LLM 厂商。 |
+| Advertise、dispatch | 把工具作为可用工具展示给 LLM；真正执行一次工具调用。 |
+| Allowlist | 明确列出允许的内容，不在列表上的一律拒绝。 |
+| Fail closed | 出错或不确定时退回安全默认（拒绝，或使用 baseline），而不是继续执行。 |
+| 健康探测（active / passive probe） | 主动发起的低成本就绪检查，以及从真实调用中得到的被动证据。 |
+| TTL | Time to live，缓存值可信的时长。 |
+| 熔断器（circuit breaker）、half-open | 停止调用故障服务的模式。暂停一段时间后放少量试探调用通过（half-open），成功后才恢复流量。 |
+| 迟滞（hysteresis）、抖动切换（flapping） | 要求连续多次结果一致才切换状态，避免状态因噪声来回翻转。 |
+| Jitter、惊群（thundering herd） | 把刷新时间随机错开，避免大量客户端同一时刻打到同一个服务。 |
+| 爆炸半径（blast radius）、kill switch | 一处失败会波及多大范围；能立即关闭某功能的开关。 |
+| 幂等键（idempotency key） | 客户端生成的 ID，同一请求重复发送时返回第一次的结果，而不会执行两次。 |
+| 乐观锁（optimistic locking） | 每次更新带上读取时的版本号，若期间已被他人修改则拒绝更新。 |
+| Tombstone（删除标记） | 删除后保留的最小标记，防止重放旧事件时让已删除的数据复活。 |
+| 部分唯一索引（partial unique index） | 只对满足条件的行（例如 active 行）生效的唯一性约束。 |
+| 单调时钟（monotonic clock） | 不会倒退的时钟（`time.perf_counter`、`time.monotonic`），用于计时长，不用于表示真实时间。 |
+| ULID | 可排序的唯一 ID，proposal 示例中以 `01J` 开头的值就是 ULID。 |
+| WAL | SQLite 的预写日志模式，允许一个写者提交时多个读者并发读取。 |
+| Facade | 用另一个系统的接口包装一个系统的薄适配层，例如看起来和普通 MetaRec 工具一样的 `local.*` 工具。 |
+| Fake clock、spy | 测试替身：由测试控制的时钟，以及记录调用、供测试断言的包装器。 |
+| PII | 个人身份信息。 |
+| RFC 3339、BCP-47 | 标准时间戳格式（`2026-08-20T10:00:00Z`）与标准语言标签格式（`en`、`zh-Hans`）。 |
+
+### MetaRec 内部名称
+
+| 术语 | 含义 |
+|---|---|
+| Generic graph | `generic_graph.py`，酒店、景点、电影、音乐、图书、商品共用的 LangGraph 流程。餐厅有自己独立的 graph。 |
+| Seed pass | generic graph 的第一轮采集，调用该领域所有可用工具。 |
+| Gather reasoner | 可选的 LLM 步骤，只在 seed pass 候选太少时运行，并建议再调用一个工具。 |
+| Domain lock | orchestrator 中把一次对话锁定在某个领域的字段。 |
+| Fused preferences | 把已存画像中该领域的部分合并进本次请求后的偏好，本次请求始终优先。 |
+| Health overlay | WP7 按请求生成的 provider 健康视图，叠加在固定的工具注册表之上，不修改注册表本身。 |
+| Debug Arena | MetaRec 内部用来创建和查看 debug run 的管理页面。 |
+| `RecommendationItemInternal` | proposal 对 `service.py` 中 `RecommendationItem` 的称呼。公开的 `RecommendationItemAPI` 字段相同，只是没有 `raw`。 |
+| Itinerary 路径 | 多站行程规划器，是导师的研究代码，所有项目都不得修改。 |

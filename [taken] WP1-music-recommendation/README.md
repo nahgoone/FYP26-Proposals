@@ -2,6 +2,8 @@
 
 [简体中文](README-zh.md) | **English**
 
+> Unfamiliar term? Terms shared across the proposals are defined in the [shared glossary](../README.md#glossary).
+
 | | |
 |---|---|
 | **Team size** | 1 student |
@@ -91,8 +93,8 @@ fields such as MusicBrainz recording/artist IDs may be read only from validated
 | `occurred_at` | server-recorded timestamp |
 
 **This seam already exists — you consume it, you do not build it.** MetaRec
-ships an item-level interaction store and UI (commit `f9276a9` on
-`feat/itinerary`, "item-level interaction seam"). Registered users see
+ships an item-level interaction store and UI in your pinned commit.
+Registered users see
 **Save / Not interested / Played** chips under every generic result card;
 guests do not. Do not add a second control or a second table, and do not
 relabel the result-level `/api/feedback` as item feedback — it still has no

@@ -3,9 +3,9 @@
 [简体中文](README-zh.md) | **English**
 
 This collection contains ten focused engineering-research proposals built around
-MetaRec. The revision consolidates overlapping runtime work, retains only topics
-with a clear integration seam, and turns each non-POI recommendation domain into
-an independently assessable one-person project.
+MetaRec. Every project has a clear integration
+point in the existing system, and each non-POI recommendation domain is an
+independently assessable one-person project.
 
 The briefs are designed to be attractive as learning projects as well as useful
 to MetaRec: students can practise reliable AI systems, data engineering,
@@ -17,42 +17,20 @@ and finish with a demonstrable component rather than an isolated notebook.
 | ID | Project | People | Main learning outcome |
 |---|---|:---:|---|
 | [WP0](WP0-podcast-recommendation/README.md) | Podcast Recommendation as a New Domain | 1 | end-to-end domain extension, provider fusion, identity and ranking |
-| [WP1](WP1-music-recommendation/README.md) | Session-aware Music Recommendation | 1 | sequential recommendation and short-/long-term preference fusion |
-| [WP2](WP2-movie-recommendation/README.md) | Cold-start Hybrid Movie/TV Recommendation | 1 | collaborative/content hybrid ranking and cold-start evaluation |
-| [WP3](WP3-book-recommendation/README.md) | Cold-start and Diverse Book Recommendation | 1 | identity, hybrid ranking and accuracy-diversity trade-offs |
-| [WP4](WP4-product-recommendation/README.md) | Constraint-aware Product Recommendation | 1 | complex-query ranking, hard constraints and explainability |
-| [WP5](WP5-llm-service-management/README.md) | Multi-provider LLM Service Management Layer | 2 | provider adaptation, budgets, structured-output validation, bounded retry and usage accounting |
-| [WP6](WP6-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 2 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
+| [WP1](%5Btaken%5D%20WP1-music-recommendation/README.md) | Session-aware Music Recommendation | 1 | sequential recommendation and short-/long-term preference fusion |
+| [WP2](%5Btaken%5D%20WP2-movie-recommendation/README.md) | Cold-start Hybrid Movie/TV Recommendation | 1 | collaborative/content hybrid ranking and cold-start evaluation |
+| [WP3](%5Btaken%5D%20WP3-book-recommendation/README.md) | Cold-start and Diverse Book Recommendation | 1 | identity, hybrid ranking and accuracy-diversity trade-offs |
+| [WP4](%5Btaken%5D%20WP4-product-recommendation/README.md) | Constraint-aware Product Recommendation | 1 | complex-query ranking, hard constraints and explainability |
+| [WP5](%5Btaken%5D%20WP5-llm-service-management/README.md) | Multi-provider LLM Service Management Layer | 2 | provider adaptation, budgets, structured-output validation, bounded retry and usage accounting |
+| [WP6](%5Btaken%5D%20WP6-local-poi-mcp/README.md) | Local POI Memory and MCP Retrieval Server | 2 | database design, cross-run identity, transactional ingestion, MCP and local retrieval |
 | [WP7](WP7-entity-resolution/README.md) | Availability-aware POI Retrieval and Entity Resolution | 2 | provider health, pre-LLM tool scoping, within-run normalization and real-API evaluation |
-| [WP8](WP8-langgraph-debug-arena/README.md) | LangGraph Recommendation Trace in Debug Arena | 2 | event instrumentation, nested graph traces, redaction and interactive debugging |
+| [WP8](%5Btaken%5D%20WP8-langgraph-debug-arena/README.md) | LangGraph Recommendation Trace in Debug Arena | 2 | event instrumentation, nested graph traces, redaction and interactive debugging |
 | [WP9](WP9-preference-memory/README.md) | Confirmed, Temporal Preference Memory | 3 | fact lifecycle, conflict/forget semantics, query-aware retrieval and recommendation evaluation |
 
 **Total planned capacity:** 16 students. Each folder contains a standalone
-English proposal and a separate Simplified Chinese version.
-
-## What changed
-
-- Former P1 and P10, plus the reusable fixture/replay portion of P2, are now one
-  two-person LLM management project. The former general quality-harness project
-  is no longer a separate student dependency.
-- WP7 now owns online POI provider health, dynamic tool visibility and single-run
-  normalization/entity resolution. It does not own a persistent database.
-- WP6 is a new two-person project and exclusively owns permitted cross-run POI
-  persistence, de-duplication, provenance and the local MCP search service.
-  Its v1 serves hotel/attraction through two MCP facades behind a self-owned
-  visibility gate; restaurant serving, fuzzy matching, cursor pagination and
-  Postgres are stretch.
-- WP9 remains a three-person project, but its papers now have explicit roles:
-  LaMP contributes retrieval ideas, MemGPT only bounded-memory architecture
-  ideas, and LoCoMo evaluation/data-construction ideas. The project does not
-  claim that all three are directly deployable methods.
-- WP8 now captures and visualizes real LangGraph recommendation-chain events in
-  the existing Debug Arena rather than building a generic trace viewer.
-- Podcast remains the additional domain extension. The four already executable
-  non-POI domains—music, movie/TV, book and product—are split into one-person
-  recommender projects.
-- Former P3, P5 and P7 topics are retired. Superseded directories are removed
-  after useful papers are preserved in their successor projects.
+English proposal and a separate Simplified Chinese version. Folders whose name
+starts with `[taken]` have already been chosen by a student team. Terms used
+across the proposals are defined in the [Glossary](#glossary) at the end.
 
 ## Shared integration contracts and ownership
 
@@ -69,8 +47,7 @@ generic domain tools -> existing normalize/dedup baseline -> WP1/WP2/WP3/WP4 ran
 confirmed user facts -> WP9 retrieval -> structured preference patch + rendered context
 ```
 
-The arrows are versioned interfaces, not semester-to-semester blocking
-dependencies. Every consumer must ship a fixture producer or adapter so it can
+The arrows are versioned interfaces, not cross-team schedule dependencies. Every consumer must ship a fixture producer or adapter so it can
 be developed and assessed independently.
 
 - **WP5 owns** LLM provider/model routing, attempt budgets, cost decisions,
@@ -180,9 +157,9 @@ py -3.10 -m venv .venv                     # 3.10 matches the python:3.10-slim d
 cd ../MetaRec-ui && npm install
 ```
 
-Known trap: do not use Python 3.13 for anything you will compare against CI —
-we have already had one bug that only reproduced on 3.10 because of Windows
-clock resolution.
+Rule: use Python 3.10 for anything you will compare against CI. Timer
+resolution on Windows differs between Python versions, so a timing-dependent
+bug can reproduce on one version and not on the other.
 
 ### Step 3 — Prove the tests pass before you change anything (day 2)
 
@@ -202,7 +179,7 @@ it to CI unless your project touches persistence (WP6, WP9, WP1–WP4 interactio
 in a domain your project touches. You cannot design a seam for a flow you have
 never seen. No provider keys yet? The request will degrade — watching *how* it
 degrades is itself useful reading. Ask for credentials now (see the
-supervisor-dependency table above), not the week you need them.
+supervisor-dependency table below), not the week you need them.
 
 ### Step 5 — Trace your path and write it down (week 1–2)
 
@@ -222,7 +199,7 @@ project's equivalent. First moves per project:
 | Project | Your first baseline command targets |
 |---|---|
 | WP5 | Count physical HTTP attempts vs `record_response_usage` calls for one scripted request (`LLM_SDK_MAX_RETRIES` gap) |
-| WP6 | Ingest the supplied fixture batch and diff two identical runs (idempotency) |
+| WP6 | Ingest a batch from your own fixture producer and diff two identical runs (idempotency) |
 | WP7 | One `capture`-style run against fixtures; record which tools were advertised vs dispatched |
 | WP9 | Same frozen request through B0 (no memory) and B1 (legacy profile) and diff the prompts |
 | WP8 | Poll one Debug Arena run and save the raw record; that JSON is what you must not regress |
@@ -238,7 +215,7 @@ revertible.
 
 ### Working conventions (all teams, all semester)
 
-- **Branches:** `fyp/<project-id>/<topic>`, e.g. `fyp/p3/ingest-idempotency`.
+- **Branches:** `fyp/<project-id>/<topic>`, e.g. `fyp/wp6/ingest-idempotency`.
   Never commit to the working branch you branched from.
 - **Feature flags:** `METAREC_*` names as your proposal specifies; missing
   means legacy/off; invalid values fail at startup, never fall through.
@@ -276,8 +253,7 @@ locked comparison and acceptance review.
 
 The result-level thumbs feedback does not contain an item ID and must not be
 presented as user-item collaborative data. The item-level signal the rankers
-need is a **shared seam that already ships in MetaRec** (commit `f9276a9`,
-`/api/item-interactions`, table `item_interactions`): one store, one UI control,
+need is a **shared seam that already ships in MetaRec** (`/api/item-interactions`, table `item_interactions`): one store, one UI control,
 one `ItemInteractionV1` projection, consumed identically by WP1–WP4. Students
 read it through `item_interaction_repository.list_for_user(...)`; they do not
 build a per-domain copy. The store starts empty on day one, so until real
@@ -302,7 +278,7 @@ waiting on a credential.
 | WP9 | Ethics determination if you want anything other than synthetic personas. Retention plan for any participant data. Frozen minimum effect before the locked test. | S1 w3 |
 | WP8 | Confirmation of which redaction policy is acceptable for stored debug events, and administrator access to the Debug Arena. | S1 w4 |
 | WP0 | Approval of each podcast provider's terms before you enable it live; a fixture-only adapter needs nothing. | S1 w4 |
-| WP1–WP4 | Nothing blocking: the item-level interaction seam is already merged (`f9276a9`). Ask only if you believe `ItemInteractionV1` needs a field you cannot derive from `payload.item`, `result_id` or `task_id` — and expect "no" unless all four domains need it. | — |
+| WP1–WP4 | Nothing blocking: the item-level interaction seam is already in your pinned commit. Ask only if you believe `ItemInteractionV1` needs a field you cannot derive from `payload.item`, `result_id` or `task_id` — and expect "no" unless all four domains need it. | — |
 
 Two things the supervisor is **not** going to do for you, so plan around them:
 
@@ -379,3 +355,121 @@ not the only primary ground truth.
 
 **Planning assumption:** two 13-week semesters at roughly ten focused hours per
 student per week. Each proposal contains its own person-by-person workload plan.
+
+## Glossary
+
+Every proposal uses the terms below without re-defining them. If a term you
+meet is not here and not defined in your own proposal, ask at the next standup
+and it will be added.
+
+### Project process and experiment design
+
+| Term | Meaning in these proposals |
+|---|---|
+| Seam | An existing integration point in MetaRec (a function call, an adapter field, a table) where your component plugs in without rewriting the code around it. |
+| Feature flag | A `METAREC_*` environment variable that switches your code on. Off or missing means the old behaviour, byte for byte. |
+| Fixture / replay | Input captured once, frozen to a file and reused so tests never touch the network. Replay means re-running the system on those frozen inputs. |
+| Pin a commit | Record the exact MetaRec commit hash you study, so every "the code does X" claim can be checked later. |
+| Arm | One system configuration in a comparison experiment. |
+| B0, B1, M2 | Arm IDs. **B** is a baseline and **M** is your proposed method. The number counts across the whole table, so there is no M1 because index 1 is already B1. B0 is always the unchanged current system. |
+| Development set / locked test | You tune everything on development data. The locked test set is frozen early, kept unopened and scored once at the end. |
+| Leakage | Any way information from the locked test (or from the future, in a time-ordered split) reaches training or tuning. It invalidates the result. |
+| Pilot-frozen threshold, minimum effect | In Semester 1 you run a small pilot and propose a numeric target. The supervisor then fixes it in writing before the locked test is opened, so the pass bar cannot move after results are seen. |
+| Directional target | The improvement you aim for. Missing it does not fail the project by itself. |
+| Non-inferiority margin | The largest drop against a baseline that still counts as "not worse", fixed in advance. It is used when the aim is cheaper, faster or safer rather than better. |
+| Null result | Your method does not beat the baseline by the frozen margin. It passes when the experiment is sound and honestly reported. |
+| Ablation | Removing or disabling one component at a time to measure what it contributes. |
+| Bootstrap confidence interval | Resample the evaluation units with replacement many times and read the spread of the metric. "Bootstrap by user" (or persona, query) means you resample whole users, because rows from one user are not independent. |
+| CI | Two meanings. Next to a metric or a statistic it means confidence interval; in the context of tests and PRs it means continuous integration, the automatic test run on every PR. |
+| Stretch | Optional work beyond the core scope. It is not needed to pass. |
+| Data sheet | A short document covering where the data came from, its licence, consent, retention and deletion (after Gebru et al., *Datasheets for Datasets*). |
+| Interim Report, viva | The graded midpoint report at the end of Semester 1, and the final oral examination. |
+
+### Ranking and retrieval metrics
+
+| Term | Meaning |
+|---|---|
+| Recall@K, Precision@K | Share of relevant items that appear in the top K, and share of the top K that are relevant. |
+| NDCG@K | Normalized Discounted Cumulative Gain. It rewards relevant items more when they are ranked higher and supports graded labels (0/1/2). 1.0 is a perfect order. |
+| MRR@K | Mean Reciprocal Rank: the average of 1/(rank of the first relevant item). |
+| Pooled judging, judged pool | You cannot label a whole catalogue, so you pool the top results of every compared system and label only that pool. Recall is then measured against the pool, not against the real world. |
+| Blinded 0/1/2 labels | Annotators grade each pooled item (0 not relevant, 1 partly, 2 relevant) without knowing which system produced it. |
+| Qrels | "Query relevance judgements": the file of those labels. |
+| Unjudged rate | Share of a system's top K that has no label in the pool. |
+| Stratified | The query set deliberately covers every important slice (topic, language, popular/rare…) in fixed proportions. |
+| Head / tail | Popular items versus the long tail of rarely consumed items. |
+| Coverage, novelty, intra-list diversity | Share of the catalogue that ever gets recommended; how unpopular (unexpected) the recommended items are; how different the items within one list are from each other. |
+| Macro-F1 | F1 computed per class and then averaged, so rare classes count equally. |
+| p50 / p95 latency | Median and 95th-percentile response time. |
+
+### Recommender methods
+
+| Term | Meaning |
+|---|---|
+| Candidate generation vs ranking | First fetch a broad candidate set cheaply, then order it carefully. The WP1–WP4 ranker seam is the second stage. |
+| Cold start | A user or item with little or no interaction history. |
+| Implicit feedback | Behaviour such as saves or plays, as opposed to explicit ratings. |
+| BM25 | A classic keyword-matching relevance score used by search engines. |
+| MostPopular | Recommend the most-interacted items to everyone. It is a surprisingly strong baseline. |
+| ItemKNN | Recommend items similar to the ones a user interacted with, where similarity comes from co-interaction. |
+| EASE | Steck's "Embarrassingly Shallow Autoencoder": a closed-form linear item-item model and a strong sparse baseline. |
+| BPR | Bayesian Personalized Ranking: learns from implicit feedback by ranking seen items above unseen ones. |
+| SASRec, LightGCN | A self-attention next-item model and a graph-based collaborative filtering model. Both are covered in the relevant reading lists. |
+| MMR, xQuAD | Re-ranking methods that trade relevance against diversity by penalising items too similar to those already chosen. |
+| Calibrated popularity | A popularity score rescaled (for example log and min-max on development data) so it can be combined with other score components. |
+| Fold-in | Computing a new user's vector from their interactions against an already trained model, without retraining. |
+| Leave-last-out | Hold out each user's last interaction (or last two) as the test target. |
+
+### Entity resolution
+
+| Term | Meaning |
+|---|---|
+| Entity resolution | Deciding which records from different sources describe the same real thing. |
+| Blocking, blocker recall | A cheap first filter that picks which record pairs are worth comparing, and the share of true matches that survive it. |
+| Pairwise precision / recall / F1 | Metrics over record pairs predicted to match. |
+| B³ (B-cubed) | Cluster-level precision/recall computed per record. It exposes over-merges that pairwise scores hide. |
+| Over-merge, under-merge | Joining two different real entities, and failing to join two records of the same entity. |
+| Entity-disjoint split | No real entity has records in both the development and the test set. |
+| Canonical record, provenance | The merged record for one entity, and the record of which source each field came from. |
+
+### Reliability and systems
+
+| Term | Meaning |
+|---|---|
+| POI | Point of interest: a place such as a restaurant, hotel or attraction. |
+| MCP | Model Context Protocol, an open standard for exposing tools and data to LLM clients. |
+| Provider | An external API that supplies data (SerpAPI, TikHub, TMDB…) or an LLM vendor. |
+| Advertise, dispatch | Show a tool to the LLM as available, and actually execute a tool call. |
+| Allowlist | An explicit list of what is permitted; anything not on it is refused. |
+| Fail closed | On error or doubt, fall back to the safe default (refuse, or use the baseline) rather than proceeding. |
+| Probe (active / passive) | A cheap readiness call made on purpose, versus evidence taken from real calls. |
+| TTL | Time to live: how long a cached value is trusted. |
+| Circuit breaker, half-open | A pattern that stops calling a failing service. After a pause it lets a few trial calls through ("half-open") and only reopens traffic if they succeed. |
+| Hysteresis, flapping | Requiring several consecutive results before changing state, so the state does not flip back and forth ("flapping") on noise. |
+| Jitter, thundering herd | Randomising refresh times so many clients do not all hit a service at the same moment. |
+| Blast radius, kill switch | How much breaks when one thing fails, and a switch that turns a feature off immediately. |
+| Idempotency key | A client-chosen ID that makes a repeated request return the first result instead of acting twice. |
+| Optimistic locking | Each update carries the version it read. If someone else changed the row since, the update is rejected. |
+| Tombstone | A minimal marker kept after deletion so a replayed old event cannot bring the deleted data back. |
+| Partial unique index | A database uniqueness rule that applies only to rows matching a condition, such as active rows. |
+| Monotonic clock | A clock that never jumps backwards (`time.perf_counter`, `time.monotonic`). It is used for durations, not for wall time. |
+| ULID | A sortable unique ID; example values in the proposals start with `01J`. |
+| WAL | SQLite's write-ahead-log mode, which allows concurrent readers while one writer commits. |
+| Facade | A thin adapter that exposes one system through another's interface, for example a `local.*` tool that looks like a normal MetaRec tool. |
+| Fake clock, spy | Test doubles: a clock the test controls, and a wrapper that records calls so the test can assert on them. |
+| PII | Personally identifiable information. |
+| RFC 3339, BCP-47 | The standard timestamp format (`2026-08-20T10:00:00Z`) and the standard language-tag format (`en`, `zh-Hans`). |
+
+### MetaRec internal names
+
+| Term | Meaning |
+|---|---|
+| Generic graph | `generic_graph.py`, the shared LangGraph pipeline for hotel, attraction, movie, music, book and product. Restaurant has its own graph. |
+| Seed pass | The generic graph's first gathering round, which calls every active tool for the domain. |
+| Gather reasoner | An optional LLM step that runs only when the seed pass returns too few candidates and proposes one more tool call. |
+| Domain lock | The orchestrator field that pins a conversation to one domain. |
+| Fused preferences | The request's preferences after the stored profile's slice for that domain has been merged in. The current request always wins. |
+| Health overlay | WP7's per-request view of provider health, laid over the fixed tool registry without changing it. |
+| Debug Arena | MetaRec's internal admin page for creating and inspecting debug runs. |
+| `RecommendationItemInternal` | The proposals' name for `service.py`'s `RecommendationItem`. The public `RecommendationItemAPI` has the same fields minus `raw`. |
+| Itinerary path | The multi-stop trip planner. It is the supervisor's research code and is off limits to every project. |

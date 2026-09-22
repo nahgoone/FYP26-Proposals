@@ -2,6 +2,8 @@
 
 **简体中文** | [English](README.md)
 
+> 遇到不熟悉的术语，请查阅[统一术语表](../README-zh.md#术语表)。
+
 | | |
 |---|---|
 | **人数** | 1 人 |
@@ -114,7 +116,7 @@ caller 保持不变。在通用 `.search` fallback 前，对两个 dotted podcas
 专用分支，从已校验的当前 query 与 fused podcast preferences 生成 `{query,
 max_results: top_k, region, languages, explicit_content}`。ToolSpec 先验证该对象，之后
 只有 server adapter 能构造下方 internal request。本次请求偏好保持现有最高优先级，
-字段限制在 v1 的 1–20 bounds；planner 不能选择 provider 或增加剩余 deadline。
+超出范围的值截断（clamp）到 v1 的 1–20 范围；planner 不能选择 provider 或增加剩余 deadline。
 
 因此每个 provider adapter 接收同一个**内部** `PodcastProviderSearchV1`：
 
@@ -429,7 +431,7 @@ type 和网络响应绝不会收到它。`why` 由 reason code 确定性生成�
    每个都有一份英文和一份中文关键词表。加之前先搞清匹配规则：英文条目按完整
    词/短语匹配，中文条目按子串匹配——像 `播` 这样随手加的关键词会在无关 query 上
    误命中。
-2. 在 `preference_specs.py` 里添加四个偏好字段，并验证"当前请求 > profile"的
+2. 在 `preference_specs.py` 里添加播客偏好字段（`topics`、`creator`、`languages`、`explicit_content`、`region`），并验证"当前请求 > profile"的
    优先级。UI 的分领域偏好表单就是由那里的 `supported_domains()` 和
    `build_domain_form()` 生成的，所以一个能被路由到、却没进这张表的新领域，会
    得到一个没有表单的确认步骤。字段类型只能取现有的 `FIELD_TYPES` 集合
@@ -474,7 +476,7 @@ Interim Report 是计分的项目交付物，其准备工作计入总 workload�
 
 ## 评测与验收
 
-其余每份 proposal 都用 Accept 表格陈述验收线，你的评法完全相同。下表每行是一道
+下表每行是一道验收
 门槛的摘要；表后的条目是同一批要求的详细规范版本——两者都要读。
 
 | | 目标 |
@@ -564,4 +566,4 @@ Coding Agent 可以搭建 adapter、schema、fixture 和 UI 类型。考核重�
 学生可在 feature flag 后修改播客专属 routing 词汇、preference/profile、
 ToolSpec/adapter、generic domain 分支、严格 API 类型和通用 UI 支持。不得修改
 itinerary planning、替换全局 router、服务端抓取 feed、在无单独获批契约时存储收听历史，
-或改变其他领域输出。参见[统一数据采集规则](../README-zh.md)。
+或改变其他领域输出。参见[合集统一规则](../README-zh.md)。
