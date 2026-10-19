@@ -1,0 +1,62 @@
+{
+  "schema_version": "poi-observation-batch/1.0",
+  "batch_id": "01JHOMONYMBATCH001",
+  "request_id": "restaurant-request-homonym",
+  "captured_at": "2026-08-20T11:00:00Z",
+  "query_context": {
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Synthetic Singapore test area",
+    "center": {"latitude": 1.333, "longitude": 103.742},
+    "radius_m": 3000
+  },
+  "observations": [
+    {
+      "observation_id": "gmap:place:north",
+      "rank": 1,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "north",
+      "observed_at": "2026-08-20T10:59:58Z",
+      "name": "Synthetic Common Ground Cafe",
+      "address": "1 Synthetic Avenue, Singapore",
+      "coordinates": {"latitude": 1.338, "longitude": 103.742},
+      "categories": ["cafe"],
+      "phone": null,
+      "url": null,
+      "rating": null,
+      "reviews_count": null,
+      "price_level": null,
+      "field_presence": ["name", "address", "coordinates", "categories"],
+      "raw_payload_hash": "sha256:fixture-north",
+      "retention_class": "derived-fields-30d",
+      "expires_at": "2026-09-19T10:59:58Z",
+      "extensions": {}
+    },
+    {
+      "observation_id": "gmap:place:south",
+      "rank": 2,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "south",
+      "observed_at": "2026-08-20T10:59:58Z",
+      "name": "Synthetic Common Ground Cafe",
+      "address": "2 Synthetic Avenue, Singapore",
+      "coordinates": {"latitude": 1.328, "longitude": 103.742},
+      "categories": ["cafe"],
+      "phone": null,
+      "url": null,
+      "rating": null,
+      "reviews_count": null,
+      "price_level": null,
+      "field_presence": ["name", "address", "coordinates", "categories"],
+      "raw_payload_hash": "sha256:fixture-south",
+      "retention_class": "derived-fields-30d",
+      "expires_at": "2026-09-19T10:59:58Z",
+      "extensions": {}
+    }
+  ],
+  "within_batch_links": [],
+  "provider_errors": [],
+  "extensions": {}
+}

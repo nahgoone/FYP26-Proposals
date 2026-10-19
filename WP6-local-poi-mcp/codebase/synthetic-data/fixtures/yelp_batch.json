@@ -1,0 +1,40 @@
+{
+  "schema_version": "poi-observation-batch/1.0",
+  "batch_id": "01JEXAMPLEBATCH002",
+  "request_id": "restaurant-request-002",
+  "captured_at": "2026-08-20T10:31:00Z",
+  "query_context": {
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Jurong East",
+    "center": {"latitude": 1.333, "longitude": 103.742},
+    "radius_m": 3000
+  },
+  "observations": [
+    {
+      "observation_id": "yelp:business:xyz",
+      "rank": 1,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "xyz",
+      "observed_at": "2026-08-20T10:30:58Z",
+      "name": "EXAMPLE CAFE",
+      "address": "1 Example St, Singapore",
+      "coordinates": {"latitude": 1.33304, "longitude": 103.74203},
+      "categories": ["cafe"],
+      "phone": null,
+      "url": "https://example.invalid/business/xyz",
+      "rating": 4.5,
+      "reviews_count": 70,
+      "price_level": null,
+      "field_presence": ["name", "address", "coordinates", "categories", "phone", "url", "rating", "reviews_count", "price_level"],
+      "raw_payload_hash": "sha256:fixture-yelp-example",
+      "retention_class": "derived-fields-30d",
+      "expires_at": "2026-09-19T10:30:58Z",
+      "extensions": {}
+    }
+  ],
+  "within_batch_links": [],
+  "provider_errors": [],
+  "extensions": {}
+}

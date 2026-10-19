@@ -1,0 +1,31 @@
+{
+  "description": "Evaluation labels only, never ingestion input. Equal expected_entity_id means the same synthetic place; labels are not actual database poi_id values.",
+  "calls": [
+    {"batch_file": "example_batch.json", "expected_idempotent_replay": false},
+    {"batch_file": "yelp_batch.json", "expected_idempotent_replay": false},
+    {"batch_file": "same_name_batch.json", "expected_idempotent_replay": false},
+    {"batch_file": "example_batch.json", "expected_idempotent_replay": true}
+  ],
+  "assignments": [
+    {
+      "batch_id": "01JEXAMPLEBATCH001",
+      "observation_id": "gmap:place:abc",
+      "expected_entity_id": "fixture_example_cafe"
+    },
+    {
+      "batch_id": "01JEXAMPLEBATCH002",
+      "observation_id": "yelp:business:xyz",
+      "expected_entity_id": "fixture_example_cafe"
+    },
+    {
+      "batch_id": "01JHOMONYMBATCH001",
+      "observation_id": "gmap:place:north",
+      "expected_entity_id": "fixture_north_cafe"
+    },
+    {
+      "batch_id": "01JHOMONYMBATCH001",
+      "observation_id": "gmap:place:south",
+      "expected_entity_id": "fixture_south_cafe"
+    }
+  ]
+}

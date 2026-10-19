@@ -1,0 +1,29 @@
+{
+  "seed": 42,
+  "entity_count": 20,
+  "rounds": 3,
+  "start_at": "2026-10-19T00:00:00Z",
+  "round_interval_hours": 24,
+  "retention_days": 30,
+  "domain": "restaurant",
+  "language": "en",
+  "location_text": "Synthetic Singapore test area",
+  "center": {"latitude": 1.333, "longitude": 103.742},
+  "radius_m": 2000,
+  "coordinate_jitter_m": 15,
+  "missing_field_probability": 0.2,
+  "include_same_name_entities": true,
+  "include_replay": true,
+  "providers": [
+    {
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "observation_prefix": "gmap:place"
+    },
+    {
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "observation_prefix": "yelp:business"
+    }
+  ]
+}

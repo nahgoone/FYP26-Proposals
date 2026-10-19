@@ -1,0 +1,40 @@
+{
+  "schema_version": "poi-observation-batch/1.0",
+  "batch_id": "01JEXAMPLEBATCH001",
+  "request_id": "restaurant-request-001",
+  "captured_at": "2026-08-20T10:30:00Z",
+  "query_context": {
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Jurong East",
+    "center": {"latitude": 1.333, "longitude": 103.742},
+    "radius_m": 3000
+  },
+  "observations": [
+    {
+      "observation_id": "gmap:place:abc",
+      "rank": 1,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "abc",
+      "observed_at": "2026-08-20T10:29:58Z",
+      "name": "Example Cafe",
+      "address": "1 Example Street, Singapore",
+      "coordinates": {"latitude": 1.333, "longitude": 103.742},
+      "categories": ["cafe"],
+      "phone": null,
+      "url": "https://example.invalid/place/abc",
+      "rating": 4.4,
+      "reviews_count": 120,
+      "price_level": null,
+      "field_presence": ["name", "address", "coordinates", "rating"],
+      "raw_payload_hash": "sha256:example",
+      "retention_class": "derived-fields-30d",
+      "expires_at": "2026-09-19T10:29:58Z",
+      "extensions": {}
+    }
+  ],
+  "within_batch_links": [],
+  "provider_errors": [],
+  "extensions": {}
+}
