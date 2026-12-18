@@ -1,0 +1,42 @@
+# Student A checks
+
+These scripts check the staged resolver (`codebase/src/resolution/staged/`)
+and the producer (`codebase/src/producer/`).
+
+They sit outside `codebase/`, so they are not part of the delivered package.
+`codebase/AGENTS.md` asks for separate scripts, not pytest files, so they are
+plain Python scripts. They:
+
+- use invented records only;
+- make no network calls;
+- write nothing except to temporary folders, which are deleted afterwards. The
+  one exception is `check_example.py --write`.
+
+Run them from the repository root, with the project environment:
+
+```sh
+cd codebase && uv sync --python 3.12 && cd ..
+codebase/.venv/bin/python student-a-checks/run_all.py
+```
+
+| Script | What it checks | Expected |
+| --- | --- | --- |
+| `check_part_b.py` | Every test case in Match Guide Part B, run end to end | 64 of 65. The one known mismatch is TC32a: Part A 7.3 has no Google "Zoo" category row, so the expected answer in Part B cannot happen. |
+| `check_x2_relaxation.py` | The X2 relaxation (a different name at the same address), off and on | 7 passed |
+| `check_name_street.py` | The three tested name and street relaxations: off by default; when on, only the intended cases change | 170 passed |
+| `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format; removing one rule class | 31 passed |
+| `check_producer.py` | Producer mapping rules on invented saved outputs | 31 passed |
+| `check_no_producer.py` | Without `src/producer/`, every other module still imports, and a batch is still decided | 1 passed |
+| `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |
+| `run_all.py` | Runs all of the above | "All checks as expected." |
+
+`harness.py` is shared by the scripts. It provides `MemoryStore`, an
+in-memory stand-in for storage that offers the lookups the resolver needs, and
+a batch runner.
+
+You can also run a folder of batches through the resolver and write the
+decisions to a new folder:
+
+```sh
+codebase/.venv/bin/python student-a-checks/harness.py BATCH_FOLDER OUT_FOLDER --order ORDER.json
+```

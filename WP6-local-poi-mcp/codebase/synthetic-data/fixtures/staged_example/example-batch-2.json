@@ -1,0 +1,73 @@
+{
+ "schema_version": "poi-observation-batch/1.0",
+ "batch_id": "example-batch-2",
+ "request_id": "request-example-batch-2",
+ "captured_at": "2026-12-18T01:00:00Z",
+ "query_context": {
+  "domain": "restaurant",
+  "language": "en",
+  "location_text": "Example Town"
+ },
+ "observations": [
+  {
+   "observation_id": "b2-google-1",
+   "rank": 1,
+   "provider_id": "serpapi-google-maps",
+   "provider_record_id": "g-noodle-1",
+   "tool_name": "gmap.search",
+   "observed_at": "2026-12-18T01:00:00Z",
+   "name": "Example Noodle House",
+   "address": "1 Example Street, Singapore 100001",
+   "coordinates": {
+    "latitude": 1.3,
+    "longitude": 103.8
+   },
+   "categories": [],
+   "phone": "+65 6000 0001",
+   "url": null,
+   "raw_payload_hash": "sha256:example-b2-google-1",
+   "retention_class": "project-use"
+  },
+  {
+   "observation_id": "b2-yelp-1",
+   "rank": 1,
+   "provider_id": "serpapi-yelp",
+   "provider_record_id": "y-noodle-1",
+   "tool_name": "yelp.search",
+   "observed_at": "2026-12-18T01:00:00Z",
+   "name": "Example Noodle House",
+   "address": "1 Example St, Singapore 100001",
+   "coordinates": {
+    "latitude": 1.3001,
+    "longitude": 103.8
+   },
+   "categories": [],
+   "phone": null,
+   "url": null,
+   "raw_payload_hash": "sha256:example-b2-yelp-1",
+   "retention_class": "project-use"
+  },
+  {
+   "observation_id": "b2-yelp-2",
+   "rank": 2,
+   "provider_id": "serpapi-yelp",
+   "provider_record_id": "y-noodle-2",
+   "tool_name": "yelp.search",
+   "observed_at": "2026-12-18T01:00:00Z",
+   "name": "Example Noodle House",
+   "address": "1 Example St, #02-05, Singapore 100001",
+   "coordinates": {
+    "latitude": 1.3,
+    "longitude": 103.8001
+   },
+   "categories": [],
+   "phone": null,
+   "url": null,
+   "raw_payload_hash": "sha256:example-b2-yelp-2",
+   "retention_class": "project-use"
+  }
+ ],
+ "extensions": {
+  "country": "SG"
+ }
+}

@@ -1,0 +1,1039 @@
+[
+ {
+  "batch_id": "example-batch-1",
+  "lookups": [
+   {
+    "lookup": "source_owners",
+    "asked": [
+     [
+      "serpapi-google-maps",
+      "g-noodle-1"
+     ]
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_near",
+    "asked": [
+     [
+      1.3,
+      103.8
+     ],
+     1000.0
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_by_name",
+    "asked": [
+     "example noodle house",
+     "example noodle house"
+    ],
+    "found": []
+   },
+   {
+    "lookup": "places_by_alias",
+    "asked": [
+     "example noodle house",
+     "example noodle house"
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_by_address",
+    "asked": [
+     "1",
+     "example st"
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_by_postcode",
+    "asked": [
+     "SG",
+     "100001"
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_by_phone",
+    "asked": [
+     "+6560000001"
+    ],
+    "found": []
+   }
+  ],
+  "decisions": [
+   {
+    "observation_id": "b1-google-1",
+    "rule": "R4",
+    "outcome": "NEW",
+    "poi_id": "poi_0001"
+   }
+  ],
+  "plan": {
+   "assignments": [
+    {
+     "observation_id": "b1-google-1",
+     "poi_id": "poi_0001",
+     "decision": "new_entity",
+     "confidence": null,
+     "merge_audit_id": "audit_eafba889c5275eea1783b1d68ecccecd"
+    }
+   ],
+   "new_pois": [
+    {
+     "poi_id": "poi_0001",
+     "domain": "restaurant",
+     "status": "normal"
+    }
+   ],
+   "audits": [
+    {
+     "merge_audit_id": "audit_eafba889c5275eea1783b1d68ecccecd",
+     "observation_id": "b1-google-1",
+     "poi_id": "poi_0001",
+     "outcome": "NEW",
+     "rule_id": "R4",
+     "reason_code": "NEW_NO_CANDIDATE",
+     "candidate_poi_ids": [],
+     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "decision_json": {
+      "observation_ref": {
+       "batch_id": "example-batch-1",
+       "observation_id": "b1-google-1"
+      },
+      "outcome": "NEW",
+      "selected_poi_id": null,
+      "assigned_poi_id": "poi_0001",
+      "rule_id": "R4",
+      "reason_code": "NEW_NO_CANDIDATE",
+      "source_assignment_reused": false,
+      "flags": [],
+      "candidate_poi_ids": [],
+      "candidate_reasons": {},
+      "candidate_evidence": [],
+      "search": {
+       "completed": [
+        "location",
+        "name",
+        "address",
+        "postcode",
+        "phone"
+       ],
+       "skipped": [
+        "website"
+       ],
+       "skipped_reasons": {
+        "website": "no business website"
+       },
+       "counts": {
+        "location": 0,
+        "name": 0,
+        "address": 0,
+        "postcode": 0,
+        "phone": 0
+       },
+       "cut_off": false,
+       "complete_enough": true,
+       "cut_off_by_search": {
+        "location": false,
+        "name": false,
+        "address": false,
+        "postcode": false,
+        "phone": false
+       },
+       "last_location_distance_m": null
+      },
+      "drift_flags": [],
+      "versions": {
+       "normalization": "normalization-dev-03",
+       "identity_policy": "identity-dev-04",
+       "taxonomy": "taxonomy-dev-01",
+       "config": "T3_TEST_ONLY",
+       "address_parser": "address-sg-dev-02",
+       "phone_validator": "sg-phone-regex-1",
+       "run": "default"
+      }
+     }
+    }
+   ],
+   "match_index": [
+    {
+     "observation_id": "b1-google-1",
+     "provider_id": "serpapi-google-maps",
+     "provider_record_id": "g-noodle-1",
+     "source_key": [
+      "serpapi-google-maps",
+      "g-noodle-1"
+     ],
+     "poi_id": "poi_0001",
+     "version": 1,
+     "exact_name_key": "example noodle house",
+     "token_name_key": "example noodle house",
+     "house_number": "1",
+     "street": "example st",
+     "country": "SG",
+     "postcode": "100001",
+     "phone_key": "+6560000001",
+     "website_key": null,
+     "latitude": 1.3,
+     "longitude": 103.8,
+     "fallback_key": null,
+     "bundle": {
+      "version": 1,
+      "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+      "ref": {
+       "batch_id": "example-batch-1",
+       "observation_id": "b1-google-1"
+      },
+      "domain": "restaurant",
+      "provider_id": "serpapi-google-maps",
+      "provider_record_id": "g-noodle-1",
+      "rank": 1,
+      "observed_at": "2026-12-18T01:00:00Z",
+      "country": "SG",
+      "name": {
+       "raw": "Example Noodle House",
+       "exact_key": "example noodle house",
+       "token_key": "example noodle house",
+       "core_key": "example noodle house",
+       "branch_token_key": null,
+       "branch_core_key": null,
+       "version": "normalization-dev-03"
+      },
+      "address": {
+       "raw": "1 Example Street, Singapore 100001",
+       "country": "SG",
+       "house_number": "1",
+       "street": "example st",
+       "designator": null,
+       "locality": "singapore",
+       "unit": null,
+       "postcode": "100001",
+       "status": {
+        "house_number": "PRESENT",
+        "street": "PRESENT",
+        "designator": "MISSING",
+        "locality": "PRESENT",
+        "unit": "MISSING",
+        "postcode": "PRESENT"
+       },
+       "unit_mentioned": false,
+       "cleaned_address": "1 example st",
+       "leftover": [],
+       "shape": "comma",
+       "notes": [],
+       "parser_version": "address-sg-dev-02"
+      },
+      "point": [
+       1.3,
+       103.8
+      ],
+      "point_error": null,
+      "phone": {
+       "raw": "+65 6000 0001",
+       "key": "+6560000001",
+       "extension": null,
+       "status": "PRESENT",
+       "version": "sg-phone-regex-1"
+      },
+      "url": {
+       "raw": null,
+       "key": null,
+       "host": null,
+       "kind": null,
+       "status": "MISSING"
+      },
+      "categories": [],
+      "raw": {
+       "observation_id": "b1-google-1",
+       "rank": 1,
+       "provider_id": "serpapi-google-maps",
+       "provider_record_id": "g-noodle-1",
+       "tool_name": "gmap.search",
+       "observed_at": "2026-12-18T01:00:00Z",
+       "name": "Example Noodle House",
+       "address": "1 Example Street, Singapore 100001",
+       "coordinates": {
+        "latitude": 1.3,
+        "longitude": 103.8
+       },
+       "categories": [],
+       "phone": "+65 6000 0001",
+       "url": null,
+       "raw_payload_hash": "sha256:example-b1-google-1",
+       "retention_class": "project-use"
+      }
+     }
+    }
+   ]
+  },
+  "stored_afterwards": [
+   {
+    "poi_id": "poi_0001",
+    "status": "normal",
+    "listings": [
+     "serpapi-google-maps g-noodle-1"
+    ]
+   }
+  ]
+ },
+ {
+  "batch_id": "example-batch-2",
+  "lookups": [
+   {
+    "lookup": "source_owners",
+    "asked": [
+     [
+      "serpapi-google-maps",
+      "g-noodle-1"
+     ]
+    ],
+    "found": [
+     "poi_0001"
+    ]
+   },
+   {
+    "lookup": "source_current",
+    "asked": [
+     [
+      "serpapi-google-maps",
+      "g-noodle-1"
+     ]
+    ],
+    "found": "serpapi-google-maps g-noodle-1"
+   },
+   {
+    "lookup": "place",
+    "asked": [
+     "poi_0001"
+    ],
+    "found": "poi_0001"
+   },
+   {
+    "lookup": "source_owners",
+    "asked": [
+     [
+      "serpapi-yelp",
+      "y-noodle-1"
+     ]
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_near",
+    "asked": [
+     [
+      1.3001,
+      103.8
+     ],
+     1000.0
+    ],
+    "found": [
+     "poi_0001: serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "bundles_by_name",
+    "asked": [
+     "example noodle house",
+     "example noodle house"
+    ],
+    "found": [
+     "poi_0001: serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "places_by_alias",
+    "asked": [
+     "example noodle house",
+     "example noodle house"
+    ],
+    "found": []
+   },
+   {
+    "lookup": "place_bundles",
+    "asked": [
+     "poi_0001"
+    ],
+    "found": [
+     "serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "bundles_by_address",
+    "asked": [
+     "1",
+     "example st"
+    ],
+    "found": [
+     "poi_0001: serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "bundles_by_postcode",
+    "asked": [
+     "SG",
+     "100001"
+    ],
+    "found": [
+     "poi_0001: serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "alias_hit",
+    "asked": [
+     "poi_0001",
+     "example noodle house"
+    ],
+    "found": false
+   },
+   {
+    "lookup": "is_verified_different",
+    "asked": [
+     "poi_0001",
+     "serpapi-yelp",
+     "y-noodle-1"
+    ],
+    "found": false
+   },
+   {
+    "lookup": "source_owners",
+    "asked": [
+     [
+      "serpapi-yelp",
+      "y-noodle-2"
+     ]
+    ],
+    "found": []
+   },
+   {
+    "lookup": "bundles_near",
+    "asked": [
+     [
+      1.3,
+      103.8001
+     ],
+     1000.0
+    ],
+    "found": [
+     "poi_0001: serpapi-google-maps g-noodle-1"
+    ]
+   },
+   {
+    "lookup": "is_verified_different",
+    "asked": [
+     "poi_0001",
+     "serpapi-yelp",
+     "y-noodle-2"
+    ],
+    "found": false
+   }
+  ],
+  "decisions": [
+   {
+    "observation_id": "b2-google-1",
+    "rule": "R1",
+    "outcome": "MATCH",
+    "poi_id": "poi_0001"
+   },
+   {
+    "observation_id": "b2-yelp-1",
+    "rule": "R5",
+    "outcome": "MATCH",
+    "poi_id": "poi_0001"
+   },
+   {
+    "observation_id": "b2-yelp-2",
+    "rule": "R8",
+    "outcome": "AMBIGUOUS",
+    "poi_id": "poi_0002"
+   }
+  ],
+  "plan": {
+   "assignments": [
+    {
+     "observation_id": "b2-google-1",
+     "poi_id": "poi_0001",
+     "decision": "exact_provider_id",
+     "confidence": null,
+     "merge_audit_id": "audit_6f63b7b257c0ad19103124b1026bbe78"
+    },
+    {
+     "observation_id": "b2-yelp-1",
+     "poi_id": "poi_0001",
+     "decision": "match",
+     "confidence": null,
+     "merge_audit_id": "audit_dbcf31e956899e836624c5aa711cd7d8"
+    },
+    {
+     "observation_id": "b2-yelp-2",
+     "poi_id": "poi_0002",
+     "decision": "ambiguous",
+     "confidence": null,
+     "merge_audit_id": "audit_a57de4a3938122fadf11ccfa1e352e3c"
+    }
+   ],
+   "new_pois": [
+    {
+     "poi_id": "poi_0002",
+     "domain": "restaurant",
+     "status": "unresolved"
+    }
+   ],
+   "audits": [
+    {
+     "merge_audit_id": "audit_6f63b7b257c0ad19103124b1026bbe78",
+     "observation_id": "b2-google-1",
+     "poi_id": "poi_0001",
+     "outcome": "MATCH",
+     "rule_id": "R1",
+     "reason_code": "MATCH_EXACT_NATIVE_ID",
+     "candidate_poi_ids": [
+      "poi_0001"
+     ],
+     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "decision_json": {
+      "observation_ref": {
+       "batch_id": "example-batch-2",
+       "observation_id": "b2-google-1"
+      },
+      "outcome": "MATCH",
+      "selected_poi_id": "poi_0001",
+      "assigned_poi_id": "poi_0001",
+      "rule_id": "R1",
+      "reason_code": "MATCH_EXACT_NATIVE_ID",
+      "source_assignment_reused": true,
+      "flags": [],
+      "candidate_poi_ids": [
+       "poi_0001"
+      ],
+      "candidate_reasons": {},
+      "candidate_evidence": [
+       {
+        "candidate_poi_id": "poi_0001",
+        "evidence": {
+         "name": "NOT_EVALUATED",
+         "address": "NOT_EVALUATED",
+         "building": "NOT_EVALUATED",
+         "unit": "NOT_EVALUATED",
+         "postcode": "NOT_EVALUATED",
+         "spatial": "NOT_EVALUATED",
+         "category": "NOT_EVALUATED",
+         "phone": "NOT_EVALUATED",
+         "website": "NOT_EVALUATED"
+        },
+        "box": null,
+        "accept_rule": null
+       }
+      ],
+      "search": null,
+      "drift_flags": [],
+      "versions": {
+       "normalization": "normalization-dev-03",
+       "identity_policy": "identity-dev-04",
+       "taxonomy": "taxonomy-dev-01",
+       "config": "T3_TEST_ONLY",
+       "address_parser": "address-sg-dev-02",
+       "phone_validator": "sg-phone-regex-1",
+       "run": "default"
+      }
+     }
+    },
+    {
+     "merge_audit_id": "audit_dbcf31e956899e836624c5aa711cd7d8",
+     "observation_id": "b2-yelp-1",
+     "poi_id": "poi_0001",
+     "outcome": "MATCH",
+     "rule_id": "R5",
+     "reason_code": "MATCH_MULTI_FIELD_CORROBORATION",
+     "candidate_poi_ids": [
+      "poi_0001"
+     ],
+     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "decision_json": {
+      "observation_ref": {
+       "batch_id": "example-batch-2",
+       "observation_id": "b2-yelp-1"
+      },
+      "outcome": "MATCH",
+      "selected_poi_id": "poi_0001",
+      "assigned_poi_id": "poi_0001",
+      "rule_id": "R5",
+      "reason_code": "MATCH_MULTI_FIELD_CORROBORATION",
+      "source_assignment_reused": false,
+      "flags": [],
+      "candidate_poi_ids": [
+       "poi_0001"
+      ],
+      "candidate_reasons": {
+       "poi_0001": [
+        "location",
+        "name",
+        "address",
+        "postcode"
+       ]
+      },
+      "candidate_evidence": [
+       {
+        "candidate_poi_id": "poi_0001",
+        "candidate_status": "normal",
+        "box": "PASSES",
+        "accept_rule": "P0",
+        "conflicts": [],
+        "failed_safeguards": [],
+        "ruled_out_by": {
+         "serpapi-google-maps:g-noodle-1@v1": null
+        },
+        "bundles": [
+         {
+          "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+          "evidence": {
+           "name": "EXACT_NORMALIZED",
+           "address": "EXACT_NORMALIZED",
+           "building": "SAME_BUILDING",
+           "unit": "MISSING_BOTH",
+           "postcode": "POSTCODE_EXACT",
+           "spatial": "CLOSE",
+           "distance_m": null,
+           "category": "MISSING",
+           "phone": "MISSING",
+           "website": "MISSING"
+          },
+          "accept_rule": "P0",
+          "ruled_out_by": null,
+          "conflicts": [],
+          "failed_safeguards": [],
+          "unit_required": false,
+          "not_evaluated": [],
+          "flags": []
+         }
+        ]
+       }
+      ],
+      "search": {
+       "completed": [
+        "location",
+        "name",
+        "address",
+        "postcode"
+       ],
+       "skipped": [
+        "phone",
+        "website"
+       ],
+       "skipped_reasons": {
+        "phone": "no validated phone",
+        "website": "no business website"
+       },
+       "counts": {
+        "location": 1,
+        "name": 1,
+        "address": 1,
+        "postcode": 1
+       },
+       "cut_off": false,
+       "complete_enough": true,
+       "cut_off_by_search": {
+        "location": false,
+        "name": false,
+        "address": false,
+        "postcode": false
+       },
+       "last_location_distance_m": null
+      },
+      "drift_flags": [],
+      "versions": {
+       "normalization": "normalization-dev-03",
+       "identity_policy": "identity-dev-04",
+       "taxonomy": "taxonomy-dev-01",
+       "config": "T3_TEST_ONLY",
+       "address_parser": "address-sg-dev-02",
+       "phone_validator": "sg-phone-regex-1",
+       "run": "default"
+      }
+     }
+    },
+    {
+     "merge_audit_id": "audit_a57de4a3938122fadf11ccfa1e352e3c",
+     "observation_id": "b2-yelp-2",
+     "poi_id": "poi_0002",
+     "outcome": "AMBIGUOUS",
+     "rule_id": "R8",
+     "reason_code": "AMBIGUOUS_INSUFFICIENT_EVIDENCE",
+     "candidate_poi_ids": [
+      "poi_0001"
+     ],
+     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "decision_json": {
+      "observation_ref": {
+       "batch_id": "example-batch-2",
+       "observation_id": "b2-yelp-2"
+      },
+      "outcome": "AMBIGUOUS",
+      "selected_poi_id": null,
+      "assigned_poi_id": "poi_0002",
+      "rule_id": "R8",
+      "reason_code": "AMBIGUOUS_INSUFFICIENT_EVIDENCE",
+      "source_assignment_reused": false,
+      "flags": [],
+      "candidate_poi_ids": [
+       "poi_0001"
+      ],
+      "candidate_reasons": {
+       "poi_0001": [
+        "location",
+        "name",
+        "address",
+        "postcode"
+       ]
+      },
+      "candidate_evidence": [
+       {
+        "candidate_poi_id": "poi_0001",
+        "candidate_status": "normal",
+        "box": "STILL_POSSIBLE",
+        "accept_rule": null,
+        "conflicts": [],
+        "failed_safeguards": [
+         "G3"
+        ],
+        "ruled_out_by": {
+         "serpapi-google-maps:g-noodle-1@v1": null,
+         "serpapi-yelp:y-noodle-1@v1": null
+        },
+        "bundles": [
+         {
+          "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+          "evidence": {
+           "name": "EXACT_NORMALIZED",
+           "address": "EXACT_NORMALIZED",
+           "building": "SAME_BUILDING",
+           "unit": "MISSING_STORED",
+           "postcode": "POSTCODE_EXACT",
+           "spatial": "CLOSE",
+           "distance_m": null,
+           "category": "MISSING",
+           "phone": "MISSING",
+           "website": "MISSING"
+          },
+          "accept_rule": null,
+          "ruled_out_by": null,
+          "conflicts": [],
+          "failed_safeguards": [
+           "G3"
+          ],
+          "unit_required": true,
+          "not_evaluated": [],
+          "flags": []
+         },
+         {
+          "bundle_ref": "serpapi-yelp:y-noodle-1@v1",
+          "evidence": {
+           "name": "EXACT_NORMALIZED",
+           "address": "EXACT_NORMALIZED",
+           "building": "SAME_BUILDING",
+           "unit": "MISSING_STORED",
+           "postcode": "POSTCODE_EXACT",
+           "spatial": "CLOSE",
+           "distance_m": null,
+           "category": "MISSING",
+           "phone": "MISSING",
+           "website": "MISSING"
+          },
+          "accept_rule": null,
+          "ruled_out_by": null,
+          "conflicts": [],
+          "failed_safeguards": [
+           "G3"
+          ],
+          "unit_required": true,
+          "not_evaluated": [],
+          "flags": []
+         }
+        ]
+       }
+      ],
+      "search": {
+       "completed": [
+        "location",
+        "name",
+        "address",
+        "postcode"
+       ],
+       "skipped": [
+        "phone",
+        "website"
+       ],
+       "skipped_reasons": {
+        "phone": "no validated phone",
+        "website": "no business website"
+       },
+       "counts": {
+        "location": 1,
+        "name": 1,
+        "address": 1,
+        "postcode": 1
+       },
+       "cut_off": false,
+       "complete_enough": true,
+       "cut_off_by_search": {
+        "location": false,
+        "name": false,
+        "address": false,
+        "postcode": false
+       },
+       "last_location_distance_m": null
+      },
+      "drift_flags": [],
+      "versions": {
+       "normalization": "normalization-dev-03",
+       "identity_policy": "identity-dev-04",
+       "taxonomy": "taxonomy-dev-01",
+       "config": "T3_TEST_ONLY",
+       "address_parser": "address-sg-dev-02",
+       "phone_validator": "sg-phone-regex-1",
+       "run": "default"
+      }
+     }
+    }
+   ],
+   "match_index": [
+    {
+     "observation_id": "b2-yelp-1",
+     "provider_id": "serpapi-yelp",
+     "provider_record_id": "y-noodle-1",
+     "source_key": [
+      "serpapi-yelp",
+      "y-noodle-1"
+     ],
+     "poi_id": "poi_0001",
+     "version": 1,
+     "exact_name_key": "example noodle house",
+     "token_name_key": "example noodle house",
+     "house_number": "1",
+     "street": "example st",
+     "country": "SG",
+     "postcode": "100001",
+     "phone_key": null,
+     "website_key": null,
+     "latitude": 1.3001,
+     "longitude": 103.8,
+     "fallback_key": null,
+     "bundle": {
+      "version": 1,
+      "bundle_ref": "serpapi-yelp:y-noodle-1@v1",
+      "ref": {
+       "batch_id": "example-batch-2",
+       "observation_id": "b2-yelp-1"
+      },
+      "domain": "restaurant",
+      "provider_id": "serpapi-yelp",
+      "provider_record_id": "y-noodle-1",
+      "rank": 1,
+      "observed_at": "2026-12-18T01:00:00Z",
+      "country": "SG",
+      "name": {
+       "raw": "Example Noodle House",
+       "exact_key": "example noodle house",
+       "token_key": "example noodle house",
+       "core_key": "example noodle house",
+       "branch_token_key": null,
+       "branch_core_key": null,
+       "version": "normalization-dev-03"
+      },
+      "address": {
+       "raw": "1 Example St, Singapore 100001",
+       "country": "SG",
+       "house_number": "1",
+       "street": "example st",
+       "designator": null,
+       "locality": "singapore",
+       "unit": null,
+       "postcode": "100001",
+       "status": {
+        "house_number": "PRESENT",
+        "street": "PRESENT",
+        "designator": "MISSING",
+        "locality": "PRESENT",
+        "unit": "MISSING",
+        "postcode": "PRESENT"
+       },
+       "unit_mentioned": false,
+       "cleaned_address": "1 example st",
+       "leftover": [],
+       "shape": "comma",
+       "notes": [],
+       "parser_version": "address-sg-dev-02"
+      },
+      "point": [
+       1.3001,
+       103.8
+      ],
+      "point_error": null,
+      "phone": {
+       "raw": null,
+       "key": null,
+       "extension": null,
+       "status": "MISSING",
+       "version": "sg-phone-regex-1"
+      },
+      "url": {
+       "raw": null,
+       "key": null,
+       "host": null,
+       "kind": null,
+       "status": "MISSING"
+      },
+      "categories": [],
+      "raw": {
+       "observation_id": "b2-yelp-1",
+       "rank": 1,
+       "provider_id": "serpapi-yelp",
+       "provider_record_id": "y-noodle-1",
+       "tool_name": "yelp.search",
+       "observed_at": "2026-12-18T01:00:00Z",
+       "name": "Example Noodle House",
+       "address": "1 Example St, Singapore 100001",
+       "coordinates": {
+        "latitude": 1.3001,
+        "longitude": 103.8
+       },
+       "categories": [],
+       "phone": null,
+       "url": null,
+       "raw_payload_hash": "sha256:example-b2-yelp-1",
+       "retention_class": "project-use"
+      }
+     }
+    },
+    {
+     "observation_id": "b2-yelp-2",
+     "provider_id": "serpapi-yelp",
+     "provider_record_id": "y-noodle-2",
+     "source_key": [
+      "serpapi-yelp",
+      "y-noodle-2"
+     ],
+     "poi_id": "poi_0002",
+     "version": 1,
+     "exact_name_key": "example noodle house",
+     "token_name_key": "example noodle house",
+     "house_number": "1",
+     "street": "example st",
+     "country": "SG",
+     "postcode": "100001",
+     "phone_key": null,
+     "website_key": null,
+     "latitude": 1.3,
+     "longitude": 103.8001,
+     "fallback_key": null,
+     "bundle": {
+      "version": 1,
+      "bundle_ref": "serpapi-yelp:y-noodle-2@v1",
+      "ref": {
+       "batch_id": "example-batch-2",
+       "observation_id": "b2-yelp-2"
+      },
+      "domain": "restaurant",
+      "provider_id": "serpapi-yelp",
+      "provider_record_id": "y-noodle-2",
+      "rank": 2,
+      "observed_at": "2026-12-18T01:00:00Z",
+      "country": "SG",
+      "name": {
+       "raw": "Example Noodle House",
+       "exact_key": "example noodle house",
+       "token_key": "example noodle house",
+       "core_key": "example noodle house",
+       "branch_token_key": null,
+       "branch_core_key": null,
+       "version": "normalization-dev-03"
+      },
+      "address": {
+       "raw": "1 Example St, #02-05, Singapore 100001",
+       "country": "SG",
+       "house_number": "1",
+       "street": "example st",
+       "designator": null,
+       "locality": "singapore",
+       "unit": "02-05",
+       "postcode": "100001",
+       "status": {
+        "house_number": "PRESENT",
+        "street": "PRESENT",
+        "designator": "MISSING",
+        "locality": "PRESENT",
+        "unit": "PRESENT",
+        "postcode": "PRESENT"
+       },
+       "unit_mentioned": true,
+       "cleaned_address": "1 example st",
+       "leftover": [],
+       "shape": "comma",
+       "notes": [],
+       "parser_version": "address-sg-dev-02"
+      },
+      "point": [
+       1.3,
+       103.8001
+      ],
+      "point_error": null,
+      "phone": {
+       "raw": null,
+       "key": null,
+       "extension": null,
+       "status": "MISSING",
+       "version": "sg-phone-regex-1"
+      },
+      "url": {
+       "raw": null,
+       "key": null,
+       "host": null,
+       "kind": null,
+       "status": "MISSING"
+      },
+      "categories": [],
+      "raw": {
+       "observation_id": "b2-yelp-2",
+       "rank": 2,
+       "provider_id": "serpapi-yelp",
+       "provider_record_id": "y-noodle-2",
+       "tool_name": "yelp.search",
+       "observed_at": "2026-12-18T01:00:00Z",
+       "name": "Example Noodle House",
+       "address": "1 Example St, #02-05, Singapore 100001",
+       "coordinates": {
+        "latitude": 1.3,
+        "longitude": 103.8001
+       },
+       "categories": [],
+       "phone": null,
+       "url": null,
+       "raw_payload_hash": "sha256:example-b2-yelp-2",
+       "retention_class": "project-use"
+      }
+     }
+    }
+   ]
+  },
+  "stored_afterwards": [
+   {
+    "poi_id": "poi_0001",
+    "status": "normal",
+    "listings": [
+     "serpapi-google-maps g-noodle-1",
+     "serpapi-yelp y-noodle-1"
+    ]
+   },
+   {
+    "poi_id": "poi_0002",
+    "status": "unresolved",
+    "listings": [
+     "serpapi-yelp y-noodle-2"
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,162 @@
+# Matching: the staged resolver
+
+`src/resolution/staged/` decides, for each record in a batch, whether it is a
+place already stored, a new place, or one we cannot be sure about. It follows
+the Match Guide, Part A. It implements the existing interface
+`resolve(batch, view)`, so ingestion calls it the same way it calls the
+exact-ID resolver. It only reads; ingestion stays the only part that writes.
+
+This folder was added on Student A's branch. It changes no existing file.
+
+## How a record is decided
+
+For each record, in batch order:
+
+1. **Clean the fields:** name, address, phone, web address, point and
+   categories (Part A 7).
+2. **Known listing?** (Part A 8.1)
+   - R0: the listing is owned by more than one place, so the batch stops.
+   - R1: this exact listing is already stored, so the record goes to the same
+     place.
+   - R2: a record with no listing ID matches a stored backup key.
+3. **Six searches**: location, name, address, postcode, phone and website
+   (Part A 8.2 to 8.4). Each search keeps at most 100 places and notes when it
+   was cut off.
+4. **Compare** the record with every current source of each candidate place, one
+   source at a time (Part A 8.5, 8.6). This gives evidence words such as
+   `EXACT_NORMALIZED` or `CLOSE`. No score is made.
+5. **Safeguards, accept rules and rule-outs** (Part A 9.1 to 9.4), then sort each
+   candidate into a box: passes, ruled out, rival, or still possible.
+6. **Decision rules R3 to R9, in fixed order** (Part A 9.5). The first rule
+   that applies gives the outcome: match, new place, or not sure.
+
+Records earlier in the same batch are visible to later ones (Part A 8.2).
+Ingestion writes only after the whole plan is ready. Until then,
+`BatchOverlay` keeps this batch's places in memory on top of the database
+view.
+
+## Files and classes
+
+| File | Main classes / functions | Part A |
+| --- | --- | --- |
+| `policy.py` | `MatchPolicy` (every switch and the version label), distance settings | 9.3, 9.5 |
+| `cleaning.py`, `categories.py` | cleaning functions, category comparison | 7 |
+| `records.py` | `RecordCleaner`: a batch record becomes a clean record | 6, 7 |
+| `known_listing.py` | `KnownListingCheck` (R0, R1, R2), `FallbackKey` (the R2 key) | 8.1 |
+| `lookups.py` | `CandidateLookups` (the read-only lookups storage must offer), `BundleIndex` (an in-memory version) | 8.2 |
+| `searches.py` | `Search` base class; `LocationSearch`, `NameSearch`, `AddressSearch`, `PostcodeSearch`, `PhoneSearch` and `WebsiteSearch`; `CandidateFinder` | 8.2 to 8.4 |
+| `evidence.py` | `BundleComparer` and the field comparisons | 8.5, 8.6 |
+| `safeguards.py` | `Safeguards` with `Designators` (G7), `KnownDisagreement` (G4), `UnitMustMatch` (G3) and `UnitNeeded` (G2) | 9.2 |
+| `accept_rules.py` | `AcceptRules` with `StrictLocationRule` (P0, P1), `OneLocationRule` (P2) and `NameAndPhoneRule` (the phone rule) | 9.1, 9.3 |
+| `rule_outs.py` | `RuleOuts` with `VerifiedDifferent` (X3), `FarApart` (X1) and `DifferentNameAndSpot` (X2) | 9.4 |
+| `boxes.py` | `BoxSorter`, `PossibleDuplicateExcuse` | 9.4 |
+| `decision_rules.py` | `DecisionRules` with `SearchCutOff` (R3), `NothingFound` (R4), `OneSafeWinner` (R5), `SeveralInTheRunning` (R6), `OneLeftButClashes` (R7), `OneLeftNotEnoughProof` (R8) and `AllRuledOut` (R9) | 9.5 |
+| `decision.py` | the full decision record, the audit record and the match index entry | 10, 11.4 |
+| `batch_overlay.py` | `BatchOverlay` | 8.2 |
+| `ids.py` | `RandomIds` (default), `RepeatableIds` (the same place IDs on every run, for checks and evaluation) | — |
+| `resolver.py` | `StagedResolver(policy, ids)`: `resolve()` returns a `ResolutionPlan`; `resolve_detailed()` returns every record's full decision | whole process |
+
+Other safeguards:
+
+- G1 is covered by address agreement.
+- G5 holds because each source of a place is checked separately.
+- G6 needs no code.
+- G8 is the `NAME_CONTAINMENT` flag in `evidence.py`.
+
+To switch a part off, change its setting in `MatchPolicy`. To remove a check,
+take its class out of the list its group runs. For example,
+`Safeguards(policy, checks=(Designators, KnownDisagreement))` drops G3.
+
+## What is on and off by default (`DEFAULT_POLICY`)
+
+| Part | Default | Why |
+| --- | --- | --- |
+| P0, P1, G1 to G8, X1 to X3, boxes, R0 to R9 | on | Part A as written |
+| X2 relaxation: a different name at the same address rules a candidate out | on | adopted by the supervisor |
+| R2 backup key for a record with no listing ID | on, but inactive | The shared format requires a listing ID today, so no record reaches R2. |
+| P2: accept with only one kind of location evidence | off | Part A 9.3 |
+| Name-and-phone accept rule; larger distances for large places | off | Part A 9.3 |
+| Possible-duplicate rule | off | draft in Part A 9.4 |
+| Three name and street relaxations | off | tested only |
+| Country | taken from the batch (`extensions.country`, written by the producer) | supervisor's decision: a producer setting |
+| Distances | 1000 m search, 100 m accept, 2000 m conflict | test values from Part B, B.2 |
+
+`MatchPolicy.as_written()` gives Part A exactly as written (X2 relaxation and
+R2 off). The checks use it.
+
+## What the plan contains
+
+`BatchResolution.plan_dict()` returns:
+
+- `assignments`: one per record, with the decision word:
+  - `exact_provider_id` for R1;
+  - `match` for R2 and R5;
+  - `new_entity` for R4 and R9;
+  - `ambiguous` for R3 and R6 to R8.
+
+  `confidence` is empty (null), because no score is made. Each assignment has
+  a `merge_audit_id`.
+- `new_pois`: new places. An `ambiguous` record gets its own place with status
+  `unresolved`.
+- `audits`: one audit record per decision, with the rule, reason, evidence words,
+  boxes and versions. It holds no names, addresses, ratings or distances, because
+  audit records are kept permanently.
+- `match_index`: the cleaned keys and cleaned record of every listing added or
+  changed. Storage keeps these to answer the lookups, and deletes them with the
+  record.
+
+`to_plan()` and `resolve()` check this against the shared `ResolutionPlan`.
+**With the current shared models and ingestion, every plan is refused.** The
+plan has empty confidence, extra fields and unresolved places, so it needs the
+proposed changes to the models and storage, which come in a separate commit.
+Until then, `resolve_detailed()` and the in-memory store in
+`student-a-checks/harness.py` show the full behaviour.
+
+## Lookups storage needs to offer
+
+These are listed in `CandidateLookups` (`lookups.py`). They work on listing
+versions ("bundles"), not whole places, because Part A compares one source at a
+time.
+
+| Lookup | Used for |
+| --- | --- |
+| `source_owners`, `source_current` | R0, R1 |
+| `fallback_key_sources` | R2 |
+| `bundles_near`, `bundles_by_name`, `bundles_by_address`, `bundles_by_postcode`, `bundles_by_phone`, `bundles_by_website` | searches B1 to B6 |
+| `place_bundles`, `place` | comparing a candidate; its status |
+| `places_by_alias`, `alias_hit` | trusted other names (P1) |
+| `is_verified_different` | X3 |
+
+The searches return every match. The resolver keeps the first 100 and notes
+whether more came back. A database version could pass a limit of 101 instead.
+The worked example in `synthetic-data/fixtures/staged_example/` lists every
+lookup made for two small batches.
+
+## Producer (`src/producer/`)
+
+The producer turns saved MetaRec tool outputs into `POIObservationBatchV1`
+batches:
+
+- one mapper class per provider (`GoogleMapsMapper`, `YelpMapper`, `OsmMapper`);
+- `BatchBuilder` groups the searches of one request into one batch;
+- `build_batch()` builds one request's batch directly.
+
+Command:
+
+```sh
+uv run python -m src.producer <folder of saved outputs> <new output folder>
+```
+
+It reads files only, and nothing else in `src/` imports it. It can be deleted
+when WP7 produces the batches.
+
+## Where later work goes
+
+- **Joining two stored places, and undo:** the audit records leave room for a
+  reviewer action. Joining needs a new write path in ingestion.
+- **MetaRec sink:** call `build_batch()` and then `ingest_batch()`. Matching
+  does not change.
+- **Evaluation:** run several resolvers on the same batches with
+  `RepeatableIds`. A new baseline is a new resolver class.
+- **Rule changes after review:** change one setting or one class. The policy
+  version is written into every audit record.
