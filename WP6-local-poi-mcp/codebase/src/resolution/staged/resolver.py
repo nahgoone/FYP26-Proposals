@@ -56,19 +56,29 @@ class BatchResolution:
 
     def new_places(self):
         domain = self.batch["query_context"]["domain"]
-        return [{"poi_id": o.commit["assigned_poi_id"], "domain": domain, "status": o.commit["status"]}
+        places = self.overlay.added.places
+        return [{"poi_id": o.commit["assigned_poi_id"], "domain": domain, "status": o.commit["status"],
+                 "possible_duplicate_of": places[o.commit["assigned_poi_id"]].get("possible_duplicate_of")}
                 for o in self.outcomes if o.commit["created"]]
 
     def index_entries(self):
-        """The newest version of every listing this batch added or changed."""
-        entries, fallback = {}, {}
+        """One entry per record: its listing's newest version after this
+        batch. Storage keeps one index row per stored record, so when an older
+        record expires, the listing stays searchable through a newer one.
+        Records with no listing ID get none (the shared format needs an ID)."""
+        fallback = {}
         for o in self.outcomes:
             if o.fallback_key:
                 fallback[o.commit["source_key"]] = o.fallback_key
-        for key, src in self.overlay.added.sources.items():
-            if src["versions"]:
-                entries[key] = index_entry(src["versions"][-1], src["poi_id"], fallback.get(key))
-        return list(entries.values())
+        entries = []
+        for o in self.outcomes:
+            key = o.commit["source_key"]
+            if key[0] == "no-id":
+                continue
+            entry = index_entry(self.overlay.source_current(key), o.commit["assigned_poi_id"], fallback.get(key))
+            entry["observation_id"] = o.record["observation_ref"]["observation_id"]
+            entries.append(entry)
+        return entries
 
     def plan_dict(self):
         """The plan in the shared format, as plain data."""
@@ -86,8 +96,8 @@ class BatchResolution:
 
     def to_plan(self):
         """The shared ResolutionPlan. Needs the storage side's support for
-        unresolved places, empty confidence, audit records and the match index;
-        without it, validation fails and ingestion rejects the plan."""
+        unresolved places, empty confidence, audit records and the match index
+        (the proposed changes to the shared models and storage)."""
         from src.models.resolution import ResolutionPlan
         return ResolutionPlan.model_validate(self.plan_dict())
 

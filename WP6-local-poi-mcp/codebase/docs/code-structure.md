@@ -13,8 +13,10 @@ src/
         connection.py
         migrations.py
         repository.py
+        match_index.py       # Student A proposal (commit 2): matching lookups
         retention.py
         schema.sql
+        schema_v1.sql        # Student A proposal (commit 2): version 1, for upgrade checks
         runtime/             # local databases and backups; ignored by Git
     ingestion/
         __init__.py
@@ -29,9 +31,11 @@ src/
         contracts.py
         resolution.py
         search.py
+    producer/                # Student A (commit 1): saved MetaRec outputs -> batches
     resolution/
         __init__.py
         resolvers.py
+        staged/              # Student A (commit 1): Match Guide Part A, see docs/matching.md
     retrieval/
         __init__.py
         search.py

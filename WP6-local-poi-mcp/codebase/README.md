@@ -103,6 +103,17 @@ The database contains five tables:
 | `poi_observations`      | Provider observations retained for each batch.             |
 | `observation_decisions` | The resolution outcome for each observation.               |
 
+> **Student A proposal (commit 2):** schema version 2 adds two tables.
+> `migrate-db` upgrades a version 1 (or version 0) database and keeps every row.
+>
+> | Table             | Contents                                                              |
+> | ----------------- | --------------------------------------------------------------------- |
+> | `poi_merge_audit` | One audit record per matching decision: IDs, rule, reason, evidence words. Kept permanently; no names or addresses. |
+> | `poi_match_index` | The cleaned search keys of each stored observation, for the staged resolver. Deleted with its observation. |
+>
+> Places also gain a `status` (`normal` or `unresolved`). Details and reasons:
+> [docs/student-a-proposals.md](docs/student-a-proposals.md).
+
 Append `--db path/to/database.sqlite3` to a command to use another database.
 Relative database paths are resolved from `codebase/`. A SQLite viewer can open
 the database file to browse tables and records.
@@ -133,6 +144,15 @@ plan:
 ```sh
 uv run python -m src ingest path/to/batch.json --decisions path/to/decisions.json
 ```
+
+> **Student A proposal (commit 2):** the staged resolver
+> (`src/resolution/staged/`, Match Guide Part A) is used from Python:
+> `ingest_batch(batch, db_path, resolver=StagedResolver())`, with
+> `from src.resolution import StagedResolver`. An unsure ("ambiguous") record
+> gets its own place with status `unresolved`; `confidence` is empty (null);
+> every decision gets an audit record. How it decides:
+> [docs/matching.md](docs/matching.md). What it changes in existing files:
+> [docs/student-a-proposals.md](docs/student-a-proposals.md).
 
 The fixed fixtures contain historical timestamps. Their observations may already
 be expired. Use `--as-of` with an explicit timestamp when reproducing a historical

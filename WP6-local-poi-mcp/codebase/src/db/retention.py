@@ -71,6 +71,12 @@ def purge_expired(db_path: str | Path | None = None, *, now: datetime | None = N
         repository = Repository(connection)
         at = timestamp(now)
         expired = "SELECT batch_id, observation_id FROM poi_observations WHERE expires_at IS NOT NULL AND wp6_utc_timestamp(expires_at)<=?"
+        # Student A proposal (commit 2): match index rows hold names and
+        # addresses, so they go with their observation, before it (foreign
+        # key). Audit records are kept: they hold IDs only. See change 5.
+        connection.execute(
+            "DELETE FROM poi_match_index WHERE (batch_id, observation_id) IN (" + expired + ")", (at,),
+        )
         decisions = connection.execute(
             "DELETE FROM observation_decisions WHERE (batch_id, observation_id) IN (" + expired + ")", (at,),
         ).rowcount
@@ -78,11 +84,16 @@ def purge_expired(db_path: str | Path | None = None, *, now: datetime | None = N
             "DELETE FROM poi_observations WHERE expires_at IS NOT NULL AND wp6_utc_timestamp(expires_at)<=?", (at,),
         ).rowcount
         # Preserve a source mapping only while that exact source has live assigned evidence.
+        # Student A proposal (commit 2): an "ambiguous" decision that selects
+        # its unresolved place also keeps the mapping; otherwise cleanup would
+        # cut an unresolved place off from its listing while its record is
+        # still live. See change 2.
+        # Original: ... AND d.decision NOT IN ('ambiguous','rejected'))
         connection.execute(
             "UPDATE poi_sources SET poi_id=NULL WHERE poi_id IS NOT NULL AND NOT EXISTS ("
             "SELECT 1 FROM poi_observations o JOIN observation_decisions d USING(batch_id, observation_id) "
             "WHERE o.provider_id=poi_sources.provider_id AND o.provider_record_id=poi_sources.provider_record_id "
-            "AND d.poi_id=poi_sources.poi_id AND d.decision NOT IN ('ambiguous','rejected'))"
+            "AND d.poi_id=poi_sources.poi_id AND d.decision <> 'rejected')"
         )
         ids = {row[0] for row in connection.execute("SELECT poi_id FROM pois")}
         refresh_canonical(repository, ids, now)

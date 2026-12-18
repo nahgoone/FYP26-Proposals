@@ -51,7 +51,11 @@ def seed(db):
 
 def test_exactly_five_tables_and_foreign_keys_enabled(db):
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert tables == {"pois", "poi_sources", "receipts", "poi_observations", "observation_decisions"}
+    # Student A proposal (commit 2): two new tables (audit records and the
+    # match index), so seven in all. See docs/student-a-proposals.md, changes 4 and 5.
+    # Original: the five tables only.
+    assert tables == {"pois", "poi_sources", "receipts", "poi_observations", "observation_decisions",
+                      "poi_merge_audit", "poi_match_index"}
     assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
@@ -128,8 +132,11 @@ def test_storage_constraints(db, statement):
         db.execute(statement)
 
 
+# Student A proposal (commit 2): an "ambiguous" decision may now select an
+# (unresolved) place, so the first invalid case uses "rejected" instead.
+# See docs/student-a-proposals.md, change 2. Original: ("poi_001", "ambiguous", 0.5)
 @pytest.mark.parametrize("poi,decision,confidence", [
-    ("poi_001", "ambiguous", 0.5), ("missing", "exact_provider_id", 1.0),
+    ("poi_001", "rejected", 0.5), ("missing", "exact_provider_id", 1.0),
     ("poi_001", "exact_provider_id", 1.1),
 ])
 def test_invalid_decisions_are_rejected(db, poi, decision, confidence):

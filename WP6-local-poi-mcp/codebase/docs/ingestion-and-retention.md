@@ -73,6 +73,15 @@ link multiple new provider identities to one POI, allowing Kovan's resolver to b
 plugged in later. Non-null merge-audit IDs are refused because there is no merge
 ledger in the agreed five-table schema.
 
+> **Student A proposal (commit 2):** with schema version 2, a non-null
+> merge-audit ID must name an audit record in the same plan, and ingestion saves
+> it in the new `poi_merge_audit` table. An "ambiguous" decision may select a
+> place with status `unresolved`. A decision may select a stored place of
+> another domain (the minimum cross-domain change, waiting for the supervisor's
+> confirmation); the exact-ID resolver then reuses that place instead of
+> failing. Expiry cleanup deletes match index rows with their observations and
+> keeps audit records. See [student-a-proposals.md](student-a-proposals.md).
+
 ## Retention
 
 - `expires_at <= now` is expired. Such evidence is immediately excluded from
@@ -110,6 +119,12 @@ performing ingestion or cleanup. MetaRec adapters remain separate integration
 work. The ingestion API is not exposed as an MCP write tool.
 
 ## Migration and operation
+
+> **Student A proposal (commit 2):** schema version 2 adds `poi_merge_audit`
+> and `poi_match_index`, two `pois` columns and a rebuilt
+> `observation_decisions` (nullable confidence). `migrate-db` upgrades version
+> 0 or 1 to 2 in one transaction; `src/db/schema_v1.sql` is kept only to check
+> a version 1 database first. See [student-a-proposals.md](student-a-proposals.md).
 
 Keep the five existing tables. Schema version 1 adds receipt input_hash,
 receipt_json and replay_until columns plus expiry/lookup indexes. New databases

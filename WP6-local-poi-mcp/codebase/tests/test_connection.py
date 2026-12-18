@@ -39,7 +39,11 @@ def test_memory_connections_do_not_create_a_file(tmp_path, monkeypatch):
     with db_connection(":memory:") as connection:
         initialize_database(connection)
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_schema WHERE type='table'")}
-        assert tables == {"pois", "poi_sources", "receipts", "poi_observations", "observation_decisions"}
+        # Student A proposal (commit 2): two new tables (audit records and the
+        # match index). See docs/student-a-proposals.md, changes 4 and 5.
+        # Original: the five tables only.
+        assert tables == {"pois", "poi_sources", "receipts", "poi_observations", "observation_decisions",
+                          "poi_merge_audit", "poi_match_index"}
     assert not list(tmp_path.iterdir())
 
 

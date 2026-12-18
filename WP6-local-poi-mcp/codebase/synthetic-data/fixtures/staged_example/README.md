@@ -48,7 +48,7 @@ The storage used here is an in-memory stand-in (`student-a-checks/harness.py`).
 To rebuild and compare, run `python student-a-checks/check_example.py` from the
 repository root.
 
-Note: the current `ResolutionPlan` model and ingestion do not accept this plan
-yet. They expect a confidence number, and they have no `unresolved` places, no
-audit records and no match index. These are proposed in a separate change to
-the shared models and storage.
+With the proposed storage changes (schema version 2, see
+`docs/student-a-proposals.md`), ingestion stores this plan as it is:
+`student-a-checks/check_ingestion.py` runs both batches through `ingest_batch`
+on a temporary database. Without those changes, ingestion refuses the plan.

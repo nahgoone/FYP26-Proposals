@@ -71,6 +71,8 @@ def _validate_plan(
     if len(new_ids) != len(set(new_ids)):
         raise ValueError("Duplicate new POI identifiers")
     new_domains = {poi.poi_id: poi.domain for poi in plan.new_pois}
+    # Student A proposal (commit 2): new places carry a status. See change 2.
+    new_status = {poi.poi_id: poi.status for poi in plan.new_pois}
     if any(
         poi.domain != batch.query_context.domain
         or repository.poi_domain(poi.poi_id) is not None
@@ -82,22 +84,56 @@ def _validate_plan(
         observation.observation_id: observation for observation in batch.observations
     }
     source_choices: dict[tuple[str, str], str] = {}
+    # Student A proposal (commit 2): audit records. Each merge_audit_id must
+    # name exactly one audit record of this plan, for the same observation and
+    # place, and every audit record must be used. See change 4.
+    # Original: any merge_audit_id was refused ("Merge auditing is not
+    # supported by this schema").
+    audits = {audit.merge_audit_id: audit for audit in plan.audits}
+    if len(audits) != len(plan.audits):
+        raise ValueError("Duplicate audit identifiers")
+    if any(len(audit_id) > 256 for audit_id in audits):
+        raise ValueError("Audit identifier exceeds the length limit")
+    if any(repository.audit_exists(audit_id) for audit_id in audits):
+        raise ValueError("Audit identifier already stored")
+    audit_ids = [a.merge_audit_id for a in plan.assignments if a.merge_audit_id is not None]
+    if len(audit_ids) != len(set(audit_ids)) or set(audit_ids) != set(audits):
+        raise ValueError("Each audit record must belong to exactly one decision")
     for assignment in plan.assignments:
         if assignment.poi_id is not None and len(assignment.poi_id) > 256:
             raise ValueError("POI identifier exceeds the length limit")
         if assignment.merge_audit_id is not None:
-            raise ValueError("Merge auditing is not supported by this schema")
-        if assignment.decision in {"ambiguous", "rejected"}:
+            audit = audits[assignment.merge_audit_id]
+            if (audit.observation_id, audit.poi_id) != (assignment.observation_id, assignment.poi_id):
+                raise ValueError("Audit record does not match its decision")
+        # Student A proposal (commit 2): an "ambiguous" decision may select a
+        # place only if that place is unresolved (new in this plan or already
+        # stored); "rejected" still selects none. See change 2.
+        # Original: both "ambiguous" and "rejected" were required to select none.
+        if assignment.decision == "rejected" or (
+            assignment.decision == "ambiguous" and assignment.poi_id is None
+        ):
             if assignment.poi_id is not None:
                 raise ValueError("Unresolved decisions cannot select a POI")
             continue
+        if assignment.decision == "ambiguous" and (
+            new_status.get(assignment.poi_id) or repository.poi_status(assignment.poi_id)
+        ) != "unresolved":
+            raise ValueError("Ambiguous decisions may only select an unresolved POI")
         if assignment.poi_id is None:
             raise ValueError("Resolved decisions require a POI")
         domain = new_domains.get(assignment.poi_id) or repository.poi_domain(
             assignment.poi_id
         )
-        if domain != batch.query_context.domain:
-            raise ValueError("Resolution must select a POI in this domain")
+        # Student A proposal (commit 2), WAITING FOR THE SUPERVISOR'S
+        # CONFIRMATION: a decision may select a stored place of another domain
+        # (the same real place found by a hotel and an attraction search, for
+        # example). New places still get this batch's domain (checked above),
+        # and a place keeps its first domain. See change 3.
+        # Original: if domain != batch.query_context.domain:
+        #     raise ValueError("Resolution must select a POI in this domain")
+        if domain is None:
+            raise ValueError("Resolution must select an existing or new POI")
         used.add(assignment.poi_id)
         observation = mapping[assignment.observation_id]
         key = observation.provider_id, observation.provider_record_id
@@ -109,6 +145,21 @@ def _validate_plan(
         source_choices[key] = assignment.poi_id
     if not set(new_ids) <= used:
         raise ValueError("New POIs must be supported by assigned observations")
+    # Student A proposal (commit 2): match index entries. At most one per
+    # observation of this batch, with that observation's listing and the place
+    # its decision selected. See change 5.
+    entries = [entry.observation_id for entry in plan.match_index]
+    if len(entries) != len(set(entries)):
+        raise ValueError("One match index entry per observation")
+    chosen = {a.observation_id: a.poi_id for a in plan.assignments}
+    for entry in plan.match_index:
+        observation = mapping.get(entry.observation_id)
+        if observation is None or (entry.provider_id, entry.provider_record_id) != (
+            observation.provider_id, observation.provider_record_id
+        ) or entry.source_key != [entry.provider_id, entry.provider_record_id]:
+            raise ValueError("Match index entry does not match its observation")
+        if chosen[entry.observation_id] is None or entry.poi_id != chosen[entry.observation_id]:
+            raise ValueError("Match index entry does not match its decision")
 
 
 def ingest_batch(
@@ -257,14 +308,21 @@ def ingest_batch(
                     for o in batch.observations
                     if assignments_by_id[o.observation_id].poi_id == poi.poi_id
                 )
-                repository.insert_poi(poi.poi_id, poi.domain, seed)
+                # Student A proposal (commit 2): status and possible duplicate.
+                # Original: repository.insert_poi(poi.poi_id, poi.domain, seed)
+                repository.insert_poi(poi.poi_id, poi.domain, seed, poi.status,
+                                      poi.possible_duplicate_of)
             counts = IngestCountsV1(
                 received=received,
                 inserted_observations=received,
                 updated_observations=0,
                 created_entities=len(new_ids),
+                # Student A proposal (commit 2): an "ambiguous" decision that
+                # selects a stored unresolved place is not counted as linked.
+                # Original: a.poi_id is not None and a.poi_id not in new_ids
                 linked_to_existing=sum(
                     a.poi_id is not None and a.poi_id not in new_ids
+                    and a.decision != "ambiguous"
                     for a in assignments
                 ),
                 ambiguous=sum(a.decision == "ambiguous" for a in assignments),
@@ -306,6 +364,13 @@ def ingest_batch(
             if any(o.expires_at is None for o in batch.observations):
                 replay_until = None
             repository.insert_receipt(batch, receipt, digest, replay_until)
+            # Student A proposal (commit 2): audit records first, because each
+            # decision refers to its audit record. See change 4.
+            audits = {audit.merge_audit_id: audit for audit in plan.audits}
+            for assignment in assignments:
+                if assignment.merge_audit_id is not None:
+                    repository.insert_audit(batch.batch_id, assignment.decision,
+                                            audits[assignment.merge_audit_id], at)
             for observation, assignment in zip(batch.observations, assignments):
                 repository.map_source(
                     observation.provider_id,
@@ -314,6 +379,10 @@ def ingest_batch(
                 )
                 repository.insert_observation(batch.batch_id, observation)
                 repository.insert_decision(batch.batch_id, assignment)
+            # Student A proposal (commit 2): match index rows, after their
+            # observations. See change 5.
+            for entry in plan.match_index:
+                repository.insert_match_index(batch.batch_id, entry)
             refresh_canonical(
                 repository, {a.poi_id for a in assignments if a.poi_id is not None}, at
             )

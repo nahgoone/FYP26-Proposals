@@ -12,7 +12,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from src.config import get_db_path
 from src.db.connection import connect_db, connect_readonly, initialize_database
-from src.db.migrations import TABLES, migrate_database, require_current_schema
+# Student A proposal (commit 2): report the schema version from migrations.py (now 2).
+from src.db.migrations import SCHEMA_VERSION, TABLES, migrate_database, require_current_schema
 from src.ingestion import MAX_INPUT_BYTES, ingest_batch
 from src.models.contracts import Timestamp
 from src.db.retention import purge_expired
@@ -78,7 +79,7 @@ def main() -> int:
         if args.command == "init-db":
             connection = connect_db(args.db)
             initialize_database(connection)
-            print(json.dumps({"status": "initialized", "database": str(get_db_path(args.db)), "schema_version": 1}, indent=2))
+            print(json.dumps({"status": "initialized", "database": str(get_db_path(args.db)), "schema_version": SCHEMA_VERSION}, indent=2))
         elif args.command == "migrate-db":
             # Inspection first: a missing path must never become a blank database.
             connection = connect_readonly(args.db)
@@ -86,19 +87,21 @@ def main() -> int:
             connection.close()
             connection = None
             backup = None
-            if version == 0:
+            # Student A proposal (commit 2): back up any older version (now 0 or
+            # 1), as the README says. Original: if version == 0:
+            if version < SCHEMA_VERSION:
                 filename = "pre-migration-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid4().hex[:8] + ".sqlite3"
                 backup = backup_database(args.db, get_db_path(args.db).parent / "backups" / filename)
             connection = connect_db(args.db)
             changed = migrate_database(connection)
-            print(json.dumps({"status": "migrated" if changed else "already_current", "schema_version": 1,
+            print(json.dumps({"status": "migrated" if changed else "already_current", "schema_version": SCHEMA_VERSION,
                               "backup": str(backup) if backup else None}, indent=2))
         elif args.command == "db-info":
             connection = connect_readonly(args.db)
             connection.execute("BEGIN")
             require_current_schema(connection)
             counts = {table: connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in sorted(TABLES)}
-            print(json.dumps({"database": str(get_db_path(args.db)), "schema_version": 1, "rows": counts,
+            print(json.dumps({"database": str(get_db_path(args.db)), "schema_version": SCHEMA_VERSION, "rows": counts,
                               "integrity": connection.execute("PRAGMA integrity_check").fetchone()[0],
                               "foreign_key_violations": len(connection.execute("PRAGMA foreign_key_check").fetchall())}, indent=2))
         elif args.command == "ingest":

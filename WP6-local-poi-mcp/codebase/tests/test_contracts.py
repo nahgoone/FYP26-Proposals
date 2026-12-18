@@ -134,6 +134,13 @@ def test_unresolved_decision_accepts_null_poi_and_rejects_selected_poi(receipt, 
     receipt["assignments"][0]["poi_id"] = None
     assert POIIngestReceiptV1.model_validate(receipt).assignments[0].poi_id is None
     receipt["assignments"][0]["poi_id"] = "poi_001"
+    # Student A proposal (commit 2): an "ambiguous" decision may select the
+    # unresolved place made for it (ingestion checks the status); "rejected"
+    # still may not. See docs/student-a-proposals.md, change 2.
+    # Original: both labels raised ValidationError here.
+    if label == "ambiguous":
+        assert POIIngestReceiptV1.model_validate(receipt).assignments[0].poi_id == "poi_001"
+        return
     with pytest.raises(ValidationError):
         POIIngestReceiptV1.model_validate(receipt)
 

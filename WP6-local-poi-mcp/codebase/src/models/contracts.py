@@ -136,13 +136,21 @@ class ObservationDecisionV1(ContractModel):
     observation_id: NonEmptyText
     poi_id: NonEmptyText | None
     decision: NonEmptyText
-    confidence: Annotated[float, Field(ge=0, le=1)]
+    # Student A proposal (commit 2): confidence may be None (no score is made;
+    # the decision and its audit record explain it). Still required as a key,
+    # so a resolver states it explicitly. Original:
+    #   confidence: Annotated[float, Field(ge=0, le=1)]
+    confidence: Annotated[float, Field(ge=0, le=1)] | None
     merge_audit_id: NonEmptyText | None = None
 
+    # Student A proposal (commit 2): an "ambiguous" decision may point to the
+    # unresolved place made for it (ingestion checks the place's status);
+    # "rejected" still selects none. See docs/student-a-proposals.md, change 2.
+    # Original: both "ambiguous" and "rejected" required poi_id to be None.
     @model_validator(mode="after")
     def check_unresolved_decision(self) -> Self:
-        if self.decision in {"ambiguous", "rejected"} and self.poi_id is not None:
-            raise ValueError("ambiguous/rejected decisions cannot select a poi_id")
+        if self.decision == "rejected" and self.poi_id is not None:
+            raise ValueError("rejected decisions cannot select a poi_id")
         return self
 
 

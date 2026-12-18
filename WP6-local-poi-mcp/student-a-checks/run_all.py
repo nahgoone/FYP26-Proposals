@@ -8,7 +8,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CHECKS = ["check_part_b.py", "check_x2_relaxation.py", "check_name_street.py", "check_switches.py",
-          "check_producer.py", "check_no_producer.py", "check_example.py"]
+          "check_producer.py", "check_no_producer.py", "check_example.py",
+          "check_ingestion.py"]
 # Part B has one known mismatch with the guide (test case TC32a), so 64 of 65 is the expected result.
 EXPECTED_FAILS = {"check_part_b.py": "64 of 65 pass"}
 

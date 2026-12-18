@@ -28,6 +28,7 @@ codebase/.venv/bin/python student-a-checks/run_all.py
 | `check_producer.py` | Producer mapping rules on invented saved outputs | 31 passed |
 | `check_no_producer.py` | Without `src/producer/`, every other module still imports, and a batch is still decided | 1 passed |
 | `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |
+| `check_ingestion.py` | The proposed storage changes, on temporary databases: the example through ingestion, an unsure listing coming back, the plan rules, the same listing in another domain, the existing resolver, upgrading version 0 and 1 databases, and expiry cleanup | 37 passed |
 | `run_all.py` | Runs all of the above | "All checks as expected." |
 
 `harness.py` is shared by the scripts. It provides `MemoryStore`, an

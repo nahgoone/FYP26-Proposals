@@ -121,7 +121,7 @@ check("plan: audit records keep no distances in metres",
           for e in a["decision_json"]["candidate_evidence"] for b in e.get("bundles", [])), False)
 check("plan: audit records hold no names or addresses",
       "Example Inn" in str(plan["audits"]) or "Example Road" in str(plan["audits"]), False)
-check("plan: one index entry per listing", len(plan["match_index"]), 3)
+check("plan: one index entry per record", len(plan["match_index"]), 3)
 check("plan: the same input gives the same audit IDs",
       [a["merge_audit_id"] for a in StagedResolver(DEFAULT_POLICY, ids=RepeatableIds()).resolve_detailed(
           batch("g1", "hotel", *[dict(o) for o in res.batch["observations"]]), MemoryStore()).plan_dict()["audits"]],

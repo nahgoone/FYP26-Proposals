@@ -85,7 +85,8 @@
     {
      "poi_id": "poi_0001",
      "domain": "restaurant",
-     "status": "normal"
+     "status": "normal",
+     "possible_duplicate_of": null
     }
    ],
    "audits": [
@@ -479,7 +480,8 @@
     {
      "poi_id": "poi_0002",
      "domain": "restaurant",
-     "status": "unresolved"
+     "status": "unresolved",
+     "possible_duplicate_of": "poi_0001"
     }
    ],
    "audits": [
@@ -800,6 +802,114 @@
     }
    ],
    "match_index": [
+    {
+     "observation_id": "b2-google-1",
+     "provider_id": "serpapi-google-maps",
+     "provider_record_id": "g-noodle-1",
+     "source_key": [
+      "serpapi-google-maps",
+      "g-noodle-1"
+     ],
+     "poi_id": "poi_0001",
+     "version": 1,
+     "exact_name_key": "example noodle house",
+     "token_name_key": "example noodle house",
+     "house_number": "1",
+     "street": "example st",
+     "country": "SG",
+     "postcode": "100001",
+     "phone_key": "+6560000001",
+     "website_key": null,
+     "latitude": 1.3,
+     "longitude": 103.8,
+     "fallback_key": null,
+     "bundle": {
+      "version": 1,
+      "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+      "ref": {
+       "batch_id": "example-batch-1",
+       "observation_id": "b1-google-1"
+      },
+      "domain": "restaurant",
+      "provider_id": "serpapi-google-maps",
+      "provider_record_id": "g-noodle-1",
+      "rank": 1,
+      "observed_at": "2026-12-18T01:00:00Z",
+      "country": "SG",
+      "name": {
+       "raw": "Example Noodle House",
+       "exact_key": "example noodle house",
+       "token_key": "example noodle house",
+       "core_key": "example noodle house",
+       "branch_token_key": null,
+       "branch_core_key": null,
+       "version": "normalization-dev-03"
+      },
+      "address": {
+       "raw": "1 Example Street, Singapore 100001",
+       "country": "SG",
+       "house_number": "1",
+       "street": "example st",
+       "designator": null,
+       "locality": "singapore",
+       "unit": null,
+       "postcode": "100001",
+       "status": {
+        "house_number": "PRESENT",
+        "street": "PRESENT",
+        "designator": "MISSING",
+        "locality": "PRESENT",
+        "unit": "MISSING",
+        "postcode": "PRESENT"
+       },
+       "unit_mentioned": false,
+       "cleaned_address": "1 example st",
+       "leftover": [],
+       "shape": "comma",
+       "notes": [],
+       "parser_version": "address-sg-dev-02"
+      },
+      "point": [
+       1.3,
+       103.8
+      ],
+      "point_error": null,
+      "phone": {
+       "raw": "+65 6000 0001",
+       "key": "+6560000001",
+       "extension": null,
+       "status": "PRESENT",
+       "version": "sg-phone-regex-1"
+      },
+      "url": {
+       "raw": null,
+       "key": null,
+       "host": null,
+       "kind": null,
+       "status": "MISSING"
+      },
+      "categories": [],
+      "raw": {
+       "observation_id": "b1-google-1",
+       "rank": 1,
+       "provider_id": "serpapi-google-maps",
+       "provider_record_id": "g-noodle-1",
+       "tool_name": "gmap.search",
+       "observed_at": "2026-12-18T01:00:00Z",
+       "name": "Example Noodle House",
+       "address": "1 Example Street, Singapore 100001",
+       "coordinates": {
+        "latitude": 1.3,
+        "longitude": 103.8
+       },
+       "categories": [],
+       "phone": "+65 6000 0001",
+       "url": null,
+       "raw_payload_hash": "sha256:example-b1-google-1",
+       "retention_class": "project-use"
+      }
+     }
+    },
     {
      "observation_id": "b2-yelp-1",
      "provider_id": "serpapi-yelp",

@@ -101,16 +101,17 @@ R2 off). The checks use it.
 - `audits`: one audit record per decision, with the rule, reason, evidence words,
   boxes and versions. It holds no names, addresses, ratings or distances, because
   audit records are kept permanently.
-- `match_index`: the cleaned keys and cleaned record of every listing added or
-  changed. Storage keeps these to answer the lookups, and deletes them with the
-  record.
+- `match_index`: one entry per record: the cleaned keys and cleaned copy of its
+  listing's newest version. Storage keeps these to answer the lookups, and
+  deletes each one with its record.
+- each new place has a `status`, and an unresolved place made by R8 names the
+  place it might duplicate (`possible_duplicate_of`).
 
 `to_plan()` and `resolve()` check this against the shared `ResolutionPlan`.
-**With the current shared models and ingestion, every plan is refused.** The
-plan has empty confidence, extra fields and unresolved places, so it needs the
-proposed changes to the models and storage, which come in a separate commit.
-Until then, `resolve_detailed()` and the in-memory store in
-`student-a-checks/harness.py` show the full behaviour.
+The shared models and ingestion accept it only with the proposed storage
+changes (schema version 2), listed in
+[student-a-proposals.md](student-a-proposals.md). Without them, every plan is
+refused.
 
 ## Lookups storage needs to offer
 
@@ -129,6 +130,13 @@ time.
 
 The searches return every match. The resolver keeps the first 100 and notes
 whether more came back. A database version could pass a limit of 101 instead.
+
+With the proposed storage changes, the database view (`ResolverView` in
+`src/db/repository.py`) answers these from the `poi_match_index` table
+(`src/db/match_index.py`), in the same order as the in-memory `BundleIndex`.
+Every batch of both earlier test runs gives the same decisions through either.
+Trusted other names and verified-different pairs have no table yet, because no
+provider sends them, so those lookups return nothing.
 The worked example in `synthetic-data/fixtures/staged_example/` lists every
 lookup made for two small batches.
 

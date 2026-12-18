@@ -22,8 +22,13 @@ class SourceIdentityResolver:
             key = observation.provider_id, observation.provider_record_id
             existing = view.source_poi(*key)
             if existing is not None:
-                if view.poi_domain(existing) != batch.query_context.domain:
-                    raise ValueError("Provider identity belongs to a different domain")
+                # Student A proposal (commit 2), WAITING FOR THE SUPERVISOR'S
+                # CONFIRMATION: the same listing found by a search of another
+                # domain reuses its stored place instead of failing the whole
+                # batch. See docs/student-a-proposals.md, change 3.
+                # Original:
+                #   if view.poi_domain(existing) != batch.query_context.domain:
+                #       raise ValueError("Provider identity belongs to a different domain")
                 poi_id, decision = existing, "exact_provider_id"
             elif key in planned:
                 poi_id, decision = planned[key], "exact_provider_id"

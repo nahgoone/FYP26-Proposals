@@ -15,6 +15,13 @@ adds replay metadata to receipts, and defines expiry/transaction behaviour in
 [ingestion-and-retention.md](ingestion-and-retention.md). MCP/search sections below
 are design references for the deferred step 5, not implemented features.
 
+> **Student A proposal (commit 2):** schema version 2 adds the tables
+> `poi_merge_audit` and `poi_match_index`, adds `status` and
+> `possible_duplicate_of` to `pois`, lets `confidence` be null, and lets an
+> "ambiguous" decision select an unresolved place. The tables below describe
+> version 1; the changes are listed in
+> [student-a-proposals.md](student-a-proposals.md).
+
 ## 1. Overall ER diagram
 
 ```mermaid
