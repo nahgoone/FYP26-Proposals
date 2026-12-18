@@ -264,7 +264,13 @@
        "phone": "+65 6000 0001",
        "url": null,
        "raw_payload_hash": "sha256:example-b1-google-1",
-       "retention_class": "project-use"
+       "retention_class": "project-use",
+       "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "phone"
+       ]
       }
      }
     }
@@ -906,7 +912,13 @@
        "phone": "+65 6000 0001",
        "url": null,
        "raw_payload_hash": "sha256:example-b1-google-1",
-       "retention_class": "project-use"
+       "retention_class": "project-use",
+       "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "phone"
+       ]
       }
      }
     },
@@ -1014,7 +1026,12 @@
        "phone": null,
        "url": null,
        "raw_payload_hash": "sha256:example-b2-yelp-1",
-       "retention_class": "project-use"
+       "retention_class": "project-use",
+       "field_presence": [
+        "name",
+        "address",
+        "coordinates"
+       ]
       }
      }
     },
@@ -1122,7 +1139,12 @@
        "phone": null,
        "url": null,
        "raw_payload_hash": "sha256:example-b2-yelp-2",
-       "retention_class": "project-use"
+       "retention_class": "project-use",
+       "field_presence": [
+        "name",
+        "address",
+        "coordinates"
+       ]
       }
      }
     }

@@ -20,19 +20,29 @@ FOLDER = harness.CODEBASE / "synthetic-data" / "fixtures" / "staged_example"
 G, Y = "serpapi-google-maps", "serpapi-yelp"
 
 
+# The fields listed in field_presence, in the producer's order (src/producer/mappers.py).
+FIELD_ORDER = ("name", "address", "coordinates", "categories", "phone", "url",
+               "rating", "reviews_count", "price_level")
+
+
 def obs(oid, rank, pid, rid, name, address, lat, lon, phone=None):
-    return {"observation_id": oid, "rank": rank, "provider_id": pid, "provider_record_id": rid,
-            "tool_name": "gmap.search" if pid == G else "yelp.search", "observed_at": "2026-12-18T01:00:00Z",
-            "name": name, "address": address, "coordinates": {"latitude": lat, "longitude": lon},
-            "categories": [], "phone": phone, "url": None, "raw_payload_hash": f"sha256:example-{oid}",
-            "retention_class": "project-use"}
+    record = {"observation_id": oid, "rank": rank, "provider_id": pid, "provider_record_id": rid,
+              "tool_name": "gmap.search" if pid == G else "yelp.search", "observed_at": "2026-12-18T01:00:00Z",
+              "name": name, "address": address, "coordinates": {"latitude": lat, "longitude": lon},
+              "categories": [], "phone": phone, "url": None, "raw_payload_hash": f"sha256:example-{oid}",
+              "retention_class": "project-use"}
+    # Which fields the provider gave a value for (required by the WP6 batch format).
+    record["field_presence"] = [f for f in FIELD_ORDER if record.get(f) not in (None, "", [], {})]
+    return record
 
 
 def batch(bid, *observations):
     return {"schema_version": "poi-observation-batch/1.0", "batch_id": bid, "request_id": "request-" + bid,
             "captured_at": "2026-12-18T01:00:00Z",
             "query_context": {"domain": "restaurant", "language": "en", "location_text": "Example Town"},
-            "observations": list(observations), "extensions": {"country": "SG"}}
+            "observations": list(observations),
+            "provider_errors": [],        # no provider search failed (required by the WP6 batch format)
+            "extensions": {"country": "SG"}}
 
 
 BATCHES = [

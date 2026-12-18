@@ -26,9 +26,16 @@
    "phone": "+65 6000 0001",
    "url": null,
    "raw_payload_hash": "sha256:example-b1-google-1",
-   "retention_class": "project-use"
+   "retention_class": "project-use",
+   "field_presence": [
+    "name",
+    "address",
+    "coordinates",
+    "phone"
+   ]
   }
  ],
+ "provider_errors": [],
  "extensions": {
   "country": "SG"
  }
