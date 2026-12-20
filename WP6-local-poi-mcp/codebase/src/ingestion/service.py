@@ -7,6 +7,7 @@
 import hashlib
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from src.db.migrations import require_current_schema
 from src.db.repository import Repository, ResolverView, json_text
 from src.models.contracts import (
     IngestCountsV1,
+    ObservationDecisionV1,
     POIIngestReceiptV1,
     POIObservationBatchV1,
 )
@@ -116,9 +118,31 @@ def ingest_batch(
     db_path: str | Path | None = None,
     *,
     resolver: Resolver | None = None,
-    now: datetime | None = None
+    now: datetime | None = None,
+    on_stage: Callable[[str, dict], None] | None = None,
 ) -> POIIngestReceiptV1:
     """Return committed/rejected/failed receipts; failures never persist partial rows."""
+
+    def notify(
+        stage: str, assignments: list[ObservationDecisionV1] | None = None
+    ) -> None:
+        if on_stage is None:
+            return
+        try:
+            details = (
+                {}
+                if assignments is None
+                else {
+                    "assignments": [
+                        assignment.model_dump(mode="json") for assignment in assignments
+                    ]
+                }
+            )
+            on_stage(stage, details)
+        except Exception:
+            # A trace consumer must not interrupt or roll back ingestion.
+            return
+
     batch_id, received = "unavailable", 0
     try:
         if isinstance(payload, POIObservationBatchV1):
@@ -204,6 +228,7 @@ def ingest_batch(
             "Ingestion time must include a timezone.",
         )
     at = at.astimezone(timezone.utc)
+    notify("validated")
     digest = (
         "sha256:"
         + hashlib.sha256(
@@ -227,6 +252,7 @@ def ingest_batch(
                         "BATCH_ID_CONFLICT",
                         "Batch ID was already committed with different content.",
                     )
+                notify("replaying")
                 return POIIngestReceiptV1.model_validate(
                     {**json.loads(old["receipt_json"]), "idempotent_replay": True}
                 )
@@ -250,6 +276,8 @@ def ingest_batch(
             assignments = [
                 assignments_by_id[o.observation_id] for o in batch.observations
             ]
+            notify("resolved", assignments)
+            notify("writing")
             new_ids = {poi.poi_id for poi in plan.new_pois}
             for poi in plan.new_pois:
                 seed = next(
