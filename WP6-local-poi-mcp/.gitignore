@@ -1,0 +1,25 @@
+# Frontend
+/frontend/node_modules/
+/frontend/dist/
+/frontend/.runtime/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Build artifacts
+/codebase/build/
+/codebase/dist/
+
+# SQLite runtime databases
+/codebase/src/db/runtime/
+
+# Generated synthetic data
+/codebase/synthetic-data/generated/
+
+# Environment variables
+.env
+.env.local
