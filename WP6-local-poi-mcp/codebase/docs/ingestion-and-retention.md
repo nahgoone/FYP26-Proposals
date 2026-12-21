@@ -120,17 +120,21 @@ work. The ingestion API is not exposed as an MCP write tool.
 
 ## Migration and operation
 
-> **Student A proposal (commit 2):** schema version 2 adds `poi_merge_audit`
-> and `poi_match_index`, two `pois` columns and a rebuilt
-> `observation_decisions` (nullable confidence). `migrate-db` upgrades version
-> 0 or 1 to 2 in one transaction; `src/db/schema_v1.sql` is kept only to check
-> a version 1 database first. See [student-a-proposals.md](student-a-proposals.md).
+Schema version 2 retains the five original tables, adds `poi_merge_audit`
+and `poi_match_index`, adds two `pois` columns and permits nullable confidence
+in `observation_decisions`. `src/db/schema.sql` is the sole SQL schema file.
 
-Keep the five existing tables. Schema version 1 adds receipt input_hash,
-receipt_json and replay_until columns plus expiry/lookup indexes. New databases
-receive the latest schema. `uv run python -m src migrate-db` upgrades the uploaded version-0 schema
-transactionally and validates its expected shape before changing it; old rows
-remain readable. Unrecognized schemas are refused. Back up before migration.
+`uv run python -m src migrate-db` upgrades a supported version-0 or version-1
+database to version 2 in one transaction, preserving existing rows. Historical
+table-layout fingerprints and expected indexes in `migrations.py` validate the
+old layout without loading another SQL file. The target layout is checked
+against `schema.sql`. Unrecognized layouts are refused; the command backs up
+an older database before upgrading it.
+
+Migration does not generate missing matching bundles or historical audits.
+For synthetic experiments, prefer a new database initialized with
+`init-db --db src/db/runtime/local_poi_v2.sqlite3` and reingest batches through
+the staged resolver. Keep the previous database until the new one is verified.
 
 All application modules remain under `src/`; command examples and instructions
 live at `codebase/`. No new automated test files or pytest instructions are added.

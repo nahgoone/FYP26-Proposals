@@ -1,12 +1,4 @@
--- Student A proposal (commit 2): an unchanged copy of the version 1 schema.
--- It is never applied to a database. migrations.py reads it only to check that
--- a version 1 database has the expected layout before upgrading it to version 2.
--- Original header:
--- Initial schema for a NEW database, not a migration of an existing database.
--- Requires SQLite >= 3.38 (STRICT tables and built-in JSON functions).
--- Every future connection must also enable foreign_keys before transactions.
--- JSON element contents and timestamp formats are validated by contracts.py.
--- No cascading deletes: retention must explicitly handle dependent records.
+-- old schema version 1, not in use anymore
 
 PRAGMA foreign_keys = ON;
 

@@ -13,15 +13,15 @@ Match Guide, Part A.
 
 ## Summary
 
-| # | Change | Why | Files |
-| --- | --- | --- | --- |
-| 1 | `confidence` may be empty (null) | The matching makes no score; the decision word and its audit record explain it (the supervisor's decision). | `models/contracts.py`, `db/schema.sql` |
-| 2 | An unsure ("ambiguous") record gets its own place with status `unresolved` | Part A 11.2: an unsure record is kept as its own place, so the same listing coming back is recognised (rule R1) and a reviewer can join it later. The WP6 brief also says ambiguous records create separate entities. | `models/contracts.py`, `models/resolution.py`, `db/schema.sql`, `db/repository.py`, `db/retention.py`, `ingestion/service.py` |
-| 3 | A decision may select a stored place of another domain (minimum change) | The same real place can be found by a hotel search and an attraction search (Part A 4 and 8.2). **Waiting for the supervisor's confirmation.** | `ingestion/service.py`, `resolution/resolvers.py` |
-| 4 | An audit record for every decision | WP6 brief, section 3 (reversible merge audit); Part A 11.4. | `models/resolution.py`, `db/schema.sql`, `db/repository.py`, `ingestion/service.py` |
-| 5 | The matching lookups and the match index | Part A's six searches need more than "who owns this listing ID". This answers the existing note in `models/resolution.py` ("agree the additional read-only candidate lookups"). | `models/resolution.py`, `db/schema.sql`, new `db/match_index.py`, `db/repository.py`, `db/retention.py`, `ingestion/service.py` |
-| — | Schema version 2 and its upgrade | Changes 1, 2, 4 and 5 change the database. | `db/schema.sql`, new `db/schema_v1.sql`, `db/migrations.py`, `__main__.py` |
-| — | Tests, export and documentation | Keep all existing tests passing; make the new resolver importable; describe the changes. | 3 test files, `resolution/__init__.py`, `README.md`, 3 docs |
+| #   | Change                                                                     | Why                                                                                                                                                                                                                   | Files                                                                                                                           |
+| --- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `confidence` may be empty (null)                                           | The matching makes no score; the decision word and its audit record explain it (the supervisor's decision).                                                                                                           | `models/contracts.py`, `db/schema.sql`                                                                                          |
+| 2   | An unsure ("ambiguous") record gets its own place with status `unresolved` | Part A 11.2: an unsure record is kept as its own place, so the same listing coming back is recognised (rule R1) and a reviewer can join it later. The WP6 brief also says ambiguous records create separate entities. | `models/contracts.py`, `models/resolution.py`, `db/schema.sql`, `db/repository.py`, `db/retention.py`, `ingestion/service.py`   |
+| 3   | A decision may select a stored place of another domain (minimum change)    | The same real place can be found by a hotel search and an attraction search (Part A 4 and 8.2). **Waiting for the supervisor's confirmation.**                                                                        | `ingestion/service.py`, `resolution/resolvers.py`                                                                               |
+| 4   | An audit record for every decision                                         | WP6 brief, section 3 (reversible merge audit); Part A 11.4.                                                                                                                                                           | `models/resolution.py`, `db/schema.sql`, `db/repository.py`, `ingestion/service.py`                                             |
+| 5   | The matching lookups and the match index                                   | Part A's six searches need more than "who owns this listing ID". This answers the existing note in `models/resolution.py` ("agree the additional read-only candidate lookups").                                       | `models/resolution.py`, `db/schema.sql`, new `db/match_index.py`, `db/repository.py`, `db/retention.py`, `ingestion/service.py` |
+| —   | Schema version 2 and its upgrade                                           | Changes 1, 2, 4 and 5 change the database.                                                                                                                                                                            | `db/schema.sql`, `db/migrations.py`, `__main__.py`                                                                              |
+| —   | Tests, export and documentation                                            | Keep all existing tests passing; make the new resolver importable; describe the changes.                                                                                                                              | 3 test files, `resolution/__init__.py`, `README.md`, 3 docs                                                                     |
 
 ## 1. Empty confidence
 
@@ -42,7 +42,7 @@ Match Guide, Part A.
 - `models/contracts.py`, the decision check: only `rejected` must select no
   place. `ambiguous` may select one.
 - `db/schema.sql`, the `observation_decisions` check: `decision <> 'rejected' OR
-  poi_id IS NULL` (was: ambiguous or rejected).
+poi_id IS NULL` (was: ambiguous or rejected).
 - `ingestion/service.py`, `_validate_plan`: an `ambiguous` decision may select a
   place only if that place is `unresolved` (new in this plan or already stored).
   An `ambiguous` decision with no place is still accepted, as before.
@@ -121,28 +121,30 @@ because Part A 11.2 and the design plan link the decision to the place.
 
 ## Schema version 2 and its upgrade
 
-- `db/schema.sql` creates version 2 for new databases.
-- `db/schema_v1.sql` (new) is an unchanged copy of version 1. It is never
-  applied; `migrations.py` reads it to check a version 1 database before
-  upgrading.
-- `db/migrations.py`: version 0 goes to 1 (unchanged steps), then 1 to 2, in
-  one transaction. SQLite cannot change a column rule in place, so
-  `observation_decisions` is rebuilt and its rows copied. Every row is kept.
+- `db/schema.sql` is now the only maintained SQL schema and creates version 2
+  for new databases. The historical SQL snapshot has been removed.
+- `db/migrations.py` uses frozen structural fingerprints and expected indexes
+  to check legacy layouts; version 0 goes to 1, then 1 to 2, in one transaction.
+  SQLite cannot change a column rule in place, so `observation_decisions` is
+  rebuilt and its rows copied. The destination layout is checked against the
+  current SQL file.
+- Migration preserves rows but does not reconstruct old match-index entries or
+  audit history. A clean database and staged reingestion are preferred for
+  synthetic experiments.
 - `__main__.py`: reports the schema version from `migrations.py` instead of a
-  fixed `1`, and `migrate-db` now makes its backup before upgrading version 1
-  as well as version 0 (the README says migration backs up any older schema).
+  fixed `1`, and `migrate-db` backs up older databases before upgrading.
 
 ## Tests changed
 
 Four existing test cases relied on rules that this commit changes. Each edit is
 marked in the test file with the original line.
 
-| Test | Change |
-| --- | --- |
-| `test_connection.py::test_memory_connections_do_not_create_a_file` | expects seven tables (two new) |
-| `test_database.py::test_exactly_five_tables_and_foreign_keys_enabled` | expects seven tables (the test name is kept) |
+| Test                                                                                               | Change                                                                                |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `test_connection.py::test_memory_connections_do_not_create_a_file`                                 | expects seven tables (two new)                                                        |
+| `test_database.py::test_exactly_five_tables_and_foreign_keys_enabled`                              | expects seven tables (the test name is kept)                                          |
 | `test_contracts.py::test_unresolved_decision_accepts_null_poi_and_rejects_selected_poi[ambiguous]` | an `ambiguous` decision that selects a place is now accepted; `rejected` still raises |
-| `test_database.py::test_invalid_decisions_are_rejected` | the first invalid case is `rejected` with a place (was `ambiguous` with a place) |
+| `test_database.py::test_invalid_decisions_are_rejected`                                            | the first invalid case is `rejected` with a place (was `ambiguous` with a place)      |
 
 No test files were added. The new storage behaviour is exercised by
 `student-a-checks/check_ingestion.py` on temporary databases, outside the

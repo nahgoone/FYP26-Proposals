@@ -15,8 +15,7 @@ src/
         repository.py
         match_index.py       # Student A proposal (commit 2): matching lookups
         retention.py
-        schema.sql
-        schema_v1.sql        # Student A proposal (commit 2): version 1, for upgrade checks
+        schema.sql           # sole SQL schema; current version 2
         runtime/             # local databases and backups; ignored by Git
     ingestion/
         __init__.py
@@ -43,14 +42,14 @@ src/
 
 ## Boundaries
 
-| Package | Responsibility |
-| --- | --- |
-| `ingestion` | Accept normalized batches, validate them and the resolution plan, check replay/conflicts, and commit all writes atomically. |
-| `mcp` | Advertise the read-only tool, validate tool arguments, return structured responses, and manage the local client/server connection. |
-| `resolution` | Decide which observations refer to the same POI; return a plan through the shared resolver interface. |
-| `retrieval` | Select live evidence, apply filters and rank results independently of the transport. |
-| `db` | Connections, schema, migrations, SQL operations, shared evidence projection and explicit retention cleanup. |
-| `models` | Shared validation contracts used by both paths and by matching/retrieval implementations. |
+| Package      | Responsibility                                                                                                                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ingestion`  | Accept normalized batches, validate them and the resolution plan, check replay/conflicts, and commit all writes atomically.        |
+| `mcp`        | Advertise the read-only tool, validate tool arguments, return structured responses, and manage the local client/server connection. |
+| `resolution` | Decide which observations refer to the same POI; return a plan through the shared resolver interface.                              |
+| `retrieval`  | Select live evidence, apply filters and rank results independently of the transport.                                               |
+| `db`         | Connections, schema, migrations, SQL operations, shared evidence projection and explicit retention cleanup.                        |
+| `models`     | Shared validation contracts used by both paths and by matching/retrieval implementations.                                          |
 
 The write path calls ingestion, which obtains a resolution plan and writes through
 the repository in one transaction. The read path calls the MCP tool handler,
