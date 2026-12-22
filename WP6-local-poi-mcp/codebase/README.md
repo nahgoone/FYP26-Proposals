@@ -52,16 +52,16 @@ synthetic-data tooling and tests are kept in their respective root folders.
 Local database files and backups are generated under `src/db/runtime/` and are
 ignored by Git.
 
-| Package/module | Responsibility |
-| --- | --- |
-| `src/config.py` | Database location and path resolution. |
-| `src/db/` | Schema, connections, migrations, SQL operations and retention. |
-| `src/ingestion/` | Batch validation, replay checks and transactional ingestion. |
-| `src/mcp/` | Read-only MCP server, client and search-tool handlers. |
-| `src/models/` | Shared observation, receipt, resolution and search contracts. |
-| `src/resolution/` | POI identity resolution and supplied decision plans. |
-| `src/retrieval/` | Local POI search and baseline ranking, independent of MCP. |
-| `src/__main__.py` | Database and ingestion command-line entry point. |
+| Package/module    | Responsibility                                                 |
+| ----------------- | -------------------------------------------------------------- |
+| `src/config.py`   | Database location and path resolution.                         |
+| `src/db/`         | Schema, connections, migrations, SQL operations and retention. |
+| `src/ingestion/`  | Batch validation, replay checks and transactional ingestion.   |
+| `src/mcp/`        | Read-only MCP server, client and search-tool handlers.         |
+| `src/models/`     | Shared observation, receipt, resolution and search contracts.  |
+| `src/resolution/` | POI identity resolution and supplied decision plans.           |
+| `src/retrieval/`  | Local POI search and baseline ranking, independent of MCP.     |
+| `src/__main__.py` | Database and ingestion command-line entry point.               |
 
 Validation is defined by the shared models and enforced at each service boundary.
 Batch idempotency belongs to ingestion; identity matching belongs to resolution.
@@ -93,26 +93,32 @@ Inspect the schema version, table counts and database integrity:
 uv run python -m src db-info
 ```
 
-The database contains five tables:
+The current version-2 database contains seven tables, all defined in
+`src/db/schema.sql` (the sole maintained SQL schema):
 
-| Table                   | Contents                                                   |
-| ----------------------- | ---------------------------------------------------------- |
-| `pois`                  | Canonical POI identities and cached display fields.        |
-| `poi_sources`           | Provider-record identities and their current POI mappings. |
-| `receipts`              | Committed batch outcomes and replay metadata.              |
-| `poi_observations`      | Provider observations retained for each batch.             |
-| `observation_decisions` | The resolution outcome for each observation.               |
+| Table                   | Contents                                                                                       |
+| ----------------------- | ---------------------------------------------------------------------------------------------- |
+| `pois`                  | Canonical POI identities, cached fields and resolution status.                                 |
+| `poi_sources`           | Provider-record identities and their current POI mappings.                                     |
+| `receipts`              | Committed batch outcomes and replay metadata.                                                  |
+| `poi_observations`      | Provider observations retained for each batch.                                                 |
+| `observation_decisions` | The resolution outcome for each observation.                                                   |
+| `poi_merge_audit`       | Decision IDs, rules, reasons and evidence words. Retained when observations expire.            |
+| `poi_match_index`       | Cleaned searchable keys and source bundles for the staged resolver. Deleted with observations. |
 
-> **Student A proposal (commit 2):** schema version 2 adds two tables.
-> `migrate-db` upgrades a version 1 (or version 0) database and keeps every row.
->
-> | Table             | Contents                                                              |
-> | ----------------- | --------------------------------------------------------------------- |
-> | `poi_merge_audit` | One audit record per matching decision: IDs, rule, reason, evidence words. Kept permanently; no names or addresses. |
-> | `poi_match_index` | The cleaned search keys of each stored observation, for the staged resolver. Deleted with its observation. |
->
-> Places also gain a `status` (`normal` or `unresolved`). Details and reasons:
-> [docs/student-a-proposals.md](docs/student-a-proposals.md).
+Supported v0/v1 databases can still be migrated transactionally. Migration
+does not reconstruct matching index rows or audits for existing observations.
+For a fresh synthetic experiment without overwriting the previous database:
+
+```sh
+uv run python -m src init-db --db src/db/runtime/local_poi_v2.sqlite3
+uv run python -m src db-info --db src/db/runtime/local_poi_v2.sqlite3
+```
+
+Use the same new database path when reingesting fixtures through the staged
+resolver. The CLI ingestion command still defaults to the exact-ID resolver.
+See [docs/student-a-proposals.md](docs/student-a-proposals.md) and
+[docs/matching.md](docs/matching.md).
 
 Append `--db path/to/database.sqlite3` to a command to use another database.
 Relative database paths are resolved from `codebase/`. A SQLite viewer can open
@@ -233,11 +239,15 @@ Generate a reproducible dataset in a new output directory:
 uv run python synthetic-data/generate_synthetic.py --output synthetic-data/generated/run_001
 ```
 
-Settings are in `synthetic-data/configs/synthetic.json`. The default configuration
-produces 20 fictional entities, two providers, three observation rounds and one
-exact batch replay. Outputs include ingestion batches, CSV exports and independent
-expected groupings. Generation writes files; ingestion loads batches into SQLite.
-Existing output directories are not overwritten.
+Settings are in `synthetic-data/configs/`. The default produces 20 fictional
+Singapore-style entities, two providers, three collection rounds and an exact
+batch replay. The development generator now maps simulated provider results
+through the actual WP6 producer. Additional profiles cover a small frontend
+demo, restaurant/hotel/attraction evaluation and a larger 2,000-observation
+input. Outputs include validated ingestion batches, CSV exports and independent
+ground-truth groupings. Generation writes files; ingestion loads batches into
+SQLite. Existing output directories are not overwritten. Historical fixtures
+and Kovan's staged examples remain available.
 
 See [synthetic-data/README.md](synthetic-data/README.md) for configuration and
 output details, and [docs/er-model.md](docs/er-model.md) for the database model.

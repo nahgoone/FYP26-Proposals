@@ -1,0 +1,36 @@
+{
+  "seed": 42,
+  "entity_count": 100,
+  "rounds": 2,
+  "start_at": "2026-10-19T00:00:00Z",
+  "round_interval_hours": 24,
+  "retention_days": null,
+  "domain": "hotel",
+  "language": "en",
+  "location_text": "Orchard, Singapore (simulated)",
+  "center": {
+    "latitude": 1.305,
+    "longitude": 103.831
+  },
+  "radius_m": 2000,
+  "coordinate_jitter_m": 15,
+  "missing_field_probability": 0.2,
+  "include_same_name_entities": true,
+  "include_replay": true,
+  "providers": [
+    {
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.hotel.search",
+      "observation_prefix": "gmap:place"
+    },
+    {
+      "provider_id": "openstreetmap",
+      "tool_name": "osm.hotel.discover",
+      "observation_prefix": "osm:place"
+    }
+  ],
+  "postcode_prefix": "23",
+  "challenge_probability": 0.25,
+  "batch_size": 100,
+  "scenario_overrides": []
+}

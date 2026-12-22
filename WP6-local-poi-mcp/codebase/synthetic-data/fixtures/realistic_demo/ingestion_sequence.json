@@ -1,0 +1,34 @@
+{
+  "calls": [
+    {
+      "call_index": 1,
+      "batch_file": "batches/syn_885dfd7da20c_r001_p01_c001.json",
+      "batch_id": "syn_885dfd7da20c_r001_p01_c001",
+      "expected_idempotent_replay": false
+    },
+    {
+      "call_index": 2,
+      "batch_file": "batches/syn_885dfd7da20c_r001_p02_c001.json",
+      "batch_id": "syn_885dfd7da20c_r001_p02_c001",
+      "expected_idempotent_replay": false
+    },
+    {
+      "call_index": 3,
+      "batch_file": "batches/syn_885dfd7da20c_r002_p01_c001.json",
+      "batch_id": "syn_885dfd7da20c_r002_p01_c001",
+      "expected_idempotent_replay": false
+    },
+    {
+      "call_index": 4,
+      "batch_file": "batches/syn_885dfd7da20c_r002_p02_c001.json",
+      "batch_id": "syn_885dfd7da20c_r002_p02_c001",
+      "expected_idempotent_replay": false
+    },
+    {
+      "call_index": 5,
+      "batch_file": "batches/syn_885dfd7da20c_r001_p01_c001.json",
+      "batch_id": "syn_885dfd7da20c_r001_p01_c001",
+      "expected_idempotent_replay": true
+    }
+  ]
+}

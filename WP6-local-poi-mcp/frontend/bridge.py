@@ -9,7 +9,6 @@ from datetime import datetime
 from pathlib import Path
 from time import perf_counter
 
-# Always use the sibling source tree, not a potentially older installed WP6.
 FRONTEND = Path(__file__).resolve().parent
 CODEBASE = FRONTEND.parent / "codebase"
 sys.path.insert(0, str(CODEBASE))
@@ -23,9 +22,9 @@ from src.resolution.staged import StagedResolver
 # A separate DB for the v2 staged demo avoids old exact-ID-only rows with no
 # match-index entries. Never migrate or delete the user's existing demo DB.
 DB = FRONTEND / ".runtime" / "poi-demo-v2.sqlite3"
-FIXTURES = PROJECT_ROOT / "synthetic-data" / "fixtures" / "staged_example"
+FIXTURES = PROJECT_ROOT / "synthetic-data" / "fixtures"
 AS_OF = "2026-12-18T02:00:00Z"
-BATCHES = {
+STAGED_BATCHES = {
     "example-batch-1": "1 · Seed the noodle house (Google)",
     "example-batch-2": "2 · Repeated Google + two Yelp listings",
 }
@@ -135,13 +134,59 @@ def table_preview(table):
         }
 
 
+def fixture_catalog():
+    """Only expose bundled, manifest-listed batches, never arbitrary paths."""
+    realistic = (FIXTURES / "realistic_demo").resolve()
+    manifest_path = realistic / "ingestion_sequence.json"
+    if not manifest_path.is_file():
+        raise ValueError(
+            "Realistic demo fixtures are missing. Apply the synthetic data update."
+        )
+    calls = json.loads(manifest_path.read_text(encoding="utf-8"))["calls"]
+    catalog = {}
+    providers = {
+        "serpapi-google-maps": "Google Maps",
+        "serpapi-yelp": "Yelp",
+        "openstreetmap": "OpenStreetMap",
+    }
+    labels = ["Seed places", "Cross-provider search", "Google refresh", "Yelp refresh"]
+    for call in calls:
+        if call["expected_idempotent_replay"]:
+            continue  # selecting the original batch again demonstrates replay
+        path = (realistic / call["batch_file"]).resolve()
+        if (
+            path.parent != realistic / "batches"
+            or path.suffix != ".json"
+            or not path.is_file()
+        ):
+            raise ValueError(
+                "The realistic demo manifest references a missing or invalid batch."
+            )
+        batch = json.loads(path.read_text(encoding="utf-8"))
+        if batch.get("batch_id") != call["batch_id"] or not batch.get("observations"):
+            raise ValueError("The realistic demo manifest and batch do not agree.")
+        index = len(catalog) + 1
+        provider_id = batch["observations"][0]["provider_id"]
+        provider = providers.get(provider_id, provider_id)
+        label = labels[index - 1] if index <= len(labels) else "Additional batch"
+        catalog[f"realistic-{index}"] = {
+            "path": path,
+            "group": "Realistic Singapore demo",
+            "label": f"{index} · {label} ({provider})",
+        }
+    for key, label in STAGED_BATCHES.items():
+        path = FIXTURES / "staged_example" / f"{key}.json"
+        if not path.is_file():
+            raise ValueError("Kovan's staged-example fixtures are missing.")
+        catalog[key] = {"path": path, "group": "Kovan's worked example", "label": label}
+    return catalog
+
+
 def batch_path(fixture):
-    if fixture not in BATCHES:
-        raise ValueError("Choose a bundled staged-example fixture.")
-    path = FIXTURES / f"{fixture}.json"
-    if not path.is_file():
-        raise ValueError("Staged-example fixtures are missing. Use Kovan's updated WP6 codebase.")
-    return path
+    catalog = fixture_catalog()
+    if fixture not in catalog:
+        raise ValueError("Choose a bundled synthetic fixture.")
+    return catalog[fixture]["path"]
 
 
 class TracedResolver:
@@ -178,7 +223,9 @@ def stream_ingest(fixture):
     emit("received", {})
     initialize_demo()
     receipt = ingest_batch(
-        payload, DB, now=datetime.fromisoformat(AS_OF),
+        payload,
+        DB,
+        now=datetime.fromisoformat(AS_OF),
         resolver=TracedResolver(emit),
     )
     emit("receipt", {"receipt": receipt.model_dump(mode="json")})
@@ -197,7 +244,7 @@ async def search(query):
     filters = {
         "domain": "restaurant",
         "limit": 20,
-        "center": {"latitude": 1.3, "longitude": 103.8},
+        "center": {"latitude": 1.333, "longitude": 103.742},
     }
     if query:
         filters["query"] = query
@@ -222,10 +269,11 @@ def main():
             "fixtures": [
                 {
                     "key": key,
-                    "label": label,
-                    "batch": json.loads(batch_path(key).read_bytes()),
+                    "label": item["label"],
+                    "group": item["group"],
+                    "batch": json.loads(item["path"].read_bytes()),
                 }
-                for key, label in BATCHES.items()
+                for key, item in fixture_catalog().items()
             ],
         }
     raise ValueError("Unknown demo operation.")
@@ -239,9 +287,13 @@ if __name__ == "__main__":
             print(json.dumps(main()))
     except (RuntimeError, ValueError, sqlite3.Error, OSError) as exc:
         # Useful local troubleshooting without returning stack traces to the UI.
-        message = str(exc) if isinstance(exc, ValueError) else (
-            "WP6 could not open the demo database or complete the request. "
-            "Check that the v2 backend is installed and the terminal has no errors."
+        message = (
+            str(exc)
+            if isinstance(exc, ValueError)
+            else (
+                "WP6 could not open the demo database or complete the request. "
+                "Check that the v2 backend is installed and the terminal has no errors."
+            )
         )
         print(f"WP6 demo: {exc}", file=sys.stderr)
         if len(sys.argv) > 1 and sys.argv[1] == "ingest":

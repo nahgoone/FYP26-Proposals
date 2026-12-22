@@ -1,129 +1,179 @@
 # Synthetic data and fixed fixtures
 
-Run all commands from the `codebase/` root folder, after `uv sync --python 3.12`.
+Run commands from `codebase/`, after `uv sync --python 3.12`.
+
+The generator is development code, not part of the production application.
+It creates an independent set of fictional places, simulates provider-shaped
+results, passes them through the current WP6 producer's mappers, and validates
+each output against `POIObservationBatchV1`. No live API, MetaRec access or
+database is needed. WP6 itself never imports this script.
+
+All business names, address/postcode combinations and map points are invented
+for testing, rather than verified places. The coordinates are distributed
+around Singapore neighbourhoods, not geocoded to real addresses. IDs are
+synthetic, links use `example.invalid`, and phone numbers are omitted. Do not
+interpret any record as a genuine provider listing.
+
+## Run the generator
 
 ```sh
-uv run python synthetic-data/generate_synthetic.py --output synthetic-data/generated/run_003
+uv run python synthetic-data/generate_synthetic.py --output synthetic-data/generated/run_001
 ```
 
-The generator is development code inside `synthetic-data/`, separate from `src/`.
-It imports the real `POIObservationBatchV1` Pydantic contract to validate every
-batch before exporting it. The application never needs to import this script.
-It makes no online-provider calls and does not connect to SQLite.
+Select a profile using `--config`; always choose a new output directory.
 
-## Folders
+```sh
+uv run python synthetic-data/generate_synthetic.py --config synthetic-data/configs/evaluation-restaurants.json --output synthetic-data/generated/restaurants_001
+```
 
-| Location | Purpose |
-| --- | --- |
-| `generate_synthetic.py` | Executable generator. |
-| `configs/synthetic.json` | Default generation settings. |
-| `fixtures/` | Small, hand-authored inputs and expected labels for focused tests. |
-| `generated/` | Generator outputs, ignored by Git. |
+| Config in `configs/`          | Providers         | Truth places | Rounds | Observations | Unique batches |
+| ----------------------------- | ----------------- | -----------: | -----: | -----------: | -------------: |
+| `synthetic.json` (default)    | Google Maps, Yelp |           20 |      3 |          120 |              6 |
+| `demo.json`                   | Google Maps, Yelp |           10 |      2 |           40 |              4 |
+| `evaluation-restaurants.json` | Google Maps, Yelp |          150 |      2 |          600 |              8 |
+| `evaluation-hotels.json`      | Google Maps, OSM  |          100 |      2 |          400 |              4 |
+| `evaluation-attractions.json` | Google Maps, OSM  |          100 |      2 |          400 |              4 |
+| `performance.json`            | Google Maps, Yelp |        1,000 |      1 |        2,000 |             20 |
+
+Each profile also contains one replay call, which references an existing batch
+and adds no observation. Generated output defaults to
+`synthetic-data/generated/synthetic/`; the generated directory should be
+ignored by Git. Existing directories are always refused rather than overwritten.
+The demo snapshot is committed separately at `fixtures/realistic_demo/`.
+Recreate it in a new generated directory with the same profile/seed when needed.
+
+## Provider-specific simulation
+
+- Google Maps has a synthetic `place_id`, one category, address and map point
+  where available, business URL, rating, reviews and raw price text.
+- Yelp is restaurant-only in this project. A synthetic encoded ID and slug are
+  supplied to the actual mapper; the listing link is not a business website.
+  Address and coordinates are optional under the current producer contract.
+- OpenStreetMap is used with hotels and attractions. Native IDs are simulated
+  numeric way IDs parsed from links; addresses omit the unit and postcode as in
+  the current adapter. Ratings and reviews are null; hotel stars are a class
+  rather than a rating. OSM observations use permanent retention.
+- XHS is excluded from the POI observation format in v1.
+
+Fields that the provider does not supply are left absent/null, never filled
+from another source or inferred from the query centre. The real producer
+calculates field presence, payload hashes and provider-specific extensions;
+price level stays null pending a pinned mapping. Simulated refreshes alter
+review counts (Google/Yelp) or opening hours (OSM) for alternating records;
+the others keep the same raw-payload hash. Project-use retention has no
+expiry by default, matching the current producer. For expiry experiments set
+`retention_days` to a positive integer; this only affects project-use records.
 
 ## Configuration
 
-Edit `synthetic-data/configs/synthetic.json` and save before running the generator.
+| Setting                                 | Meaning                                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `seed`                                  | Deterministic pseudo-random seed; same config, generator and dependencies reproduce the same files.                                               |
+| `entity_count`, `rounds`                | Number of distinct truth places (1–10,000) and collection rounds (1–100).                                                                         |
+| `start_at`, `round_interval_hours`      | Fixed start timestamp and interval. No wall-clock dependency.                                                                                     |
+| `retention_days`                        | Optional experimental project-use expiry, otherwise null.                                                                                         |
+| `domain`, `language`, `location_text`   | Batch query context. The domain must agree with the provider tools.                                                                               |
+| `center`, `radius_m`, `postcode_prefix` | Geographic distribution and fictitious Singapore six-digit postcodes.                                                                             |
+| `coordinate_jitter_m`                   | Maximum source position jitter around the underlying point (separate from the deliberate location-conflict scenario).                             |
+| `missing_field_probability`             | Independent chance of dropping supported optional raw fields. OSM point remains present.                                                          |
+| `challenge_probability`                 | Chance of deliberately changing evidence on a later provider's observation of an entity.                                                          |
+| `scenario_overrides`                    | Explicit per-provider, one-based entity-number scenario. Overrides take precedence over random challenges; optional field omission still applies. |
+| `batch_size`                            | Maximum observations per single-provider batch, 1–250; larger datasets are automatically split.                                                   |
+| `include_same_name_entities`            | First two distinct places have the same name but different addresses/locations. Requires at least two places.                                     |
+| `include_replay`                        | Append an ingestion call referencing the exact first batch.                                                                                       |
+| `providers`                             | Provider ID, actual tool name and unique observation-ID prefix.                                                                                   |
 
-| Setting | Default | Meaning |
-| --- | --- | --- |
-| `seed` | `42` | Controls reproducible random choices. |
-| `entity_count` | `20` | Number of fictional real-world POIs. Each provider reports each POI. |
-| `rounds` | `3` | Repeated collection rounds. Each round creates one batch per provider. |
-| `start_at` | `2026-10-19T00:00:00Z` | Fixed start time; the current clock is never used. |
-| `round_interval_hours` | `24` | Time between collection rounds. |
-| `retention_days` | `30` | Sets observation expiry relative to observation time. This is a dataset setting, not a finalized provider retention policy. |
-| `domain` | `restaurant` | Ingestion query domain. |
-| `language` | `en` | Query-context language. |
-| `location_text` | `Synthetic Singapore test area` | Fictitious query-context label. |
-| `center` | Latitude `1.333`, longitude `103.742` | Centre of the synthetic geographic distribution. |
-| `radius_m` | `2000` | Entity distribution radius and query-context radius. Provider jitter may move a report slightly beyond the radius. |
-| `coordinate_jitter_m` | `15` | Maximum coordinate variation per provider record. |
-| `missing_field_probability` | `0.2` | Independent omission probability for address, coordinates, categories, URL, rating and review count in a source payload. |
-| `include_same_name_entities` | `true` | Gives the first two distinct POIs the same name, with different addresses and locations. Requires at least two entities. |
-| `include_replay` | `true` | Appends another call referencing the exact first batch file. |
-| `providers` | Google Maps and Yelp adapters | Provider ID, tool name and observation-ID prefix. Provider IDs and prefixes must be unique. |
-
-To use a different settings file or output directory:
-
-```sh
-uv run python synthetic-data/generate_synthetic.py --config synthetic-data/configs/synthetic.json --output synthetic-data/generated/run_002
-```
-
-The default output is `synthetic-data/generated/synthetic/`, already present in this
-upload. The command above chooses a new directory. Existing directories are
-never overwritten. Pick a new directory when running again. Config overrides
-and output overrides are relative to the current terminal directory; the default
-paths are relative to this script. Use the same Python/dependency versions and
-settings for byte-for-byte reproducibility. `dataset_summary.json` records the
-generator version and settings. `uv.lock` records the dependency versions.
+Scenarios: `clean` (no deliberate conflict), `missing_unit` (only for an
+entity with a unit), `missing_location` (no address or, except OSM, coordinates),
+`address_conflict` (wrong house number), `location_conflict` (shifted point)
+and `name_variation` (altered name). Even a clean observation may have missing
+optional evidence or different capitalization and address abbreviations.
+Provider record IDs remain stable across rounds within the generated dataset.
+The complete settings and generator version define the ID namespace: changing
+the config creates a new experiment, not a refresh of an existing dataset.
 
 ## Output files
 
-| File | Contents and use |
-| --- | --- |
-| `batches/*.json` | Valid `POIObservationBatchV1` inputs. Feed each file to the future ingestion service. Each batch contains one provider's records. |
-| `ingestion_sequence.json` | Ordered calls referencing batch files. The last call reuses the first batch when replay is enabled. Includes expected replay flags for later testing. |
-| `observations.csv` | Flattened observations for inspection in a spreadsheet. Coordinates become latitude/longitude columns; categories, presence and extensions use JSON text columns. Empty CSV cells represent nulls. |
-| `expected_entities.csv` | The fictional entities defined before provider views are created. These form the independent grouping reference. |
-| `expected_assignments.csv` | Maps each `(batch_id, observation_id)` to an `expected_entity_id`. |
-| `dataset_summary.json` | Counts, generator version, deterministic dataset ID and generation settings. |
+| File                       | Purpose                                                                                       |
+| -------------------------- | --------------------------------------------------------------------------------------------- |
+| `batches/*.json`           | Actual normalized producer-output payloads, suitable as ingester inputs.                      |
+| `ingestion_sequence.json`  | Ordered calls; includes the replay reference.                                                 |
+| `observations.csv`         | Flattened observation fields for spreadsheet inspection, with JSON columns for nested values. |
+| `expected_entities.csv`    | Independent fictional ground truth, including same-name branches.                             |
+| `expected_assignments.csv` | Maps each batch/observation key to a truth entity, provider and scenario.                     |
+| `dataset_summary.json`     | Complete profile, dataset namespace, version and counts.                                      |
 
-The default produces:
+**Ground truth is not a resolver decision.** The expected entity IDs are labels
+and never enter the ingestion batches. A matched POI should contain observations
+from the same truth entity; two branches with different truth IDs must not be
+merged. Incomplete/conflicting evidence may legitimately result in separate
+unresolved POIs. Evaluate false merges and split truth groups separately from
+abstentions rather than assuming every provider view must be merged. This is a
+repeatable synthetic experiment, not evidence of real-world provider accuracy.
 
-- 20 fictional entities;
-- 40 provider identities, each observed across three rounds;
-- 6 unique ingestion batches and 120 observations;
-- 7 ordered calls including one exact replay.
+## Ingestion and evaluation
 
-The replay creates no additional batch file and no additional expected assignment
-rows. Later ingestion must return the original outcome without duplicating stored
-records. The generator does not itself implement or verify that database behaviour.
+For the small demo, select the four batches in the frontend in order, then
+reselect the first to check replay. The frontend invokes the real staged
+resolver and SQLite ingester. See `fixtures/realistic_demo/README.md`.
 
-Existing snapshots are included at `synthetic-data/generated/synthetic/` and
-`synthetic-data/generated/synthetic2/`. Generated files remain
-ignored by Git; it is enough to commit the script, config and fixed fixtures to
-recreate them. No real business names, provider responses, reviews or contact
-information are used. URLs use `example.invalid`; phone and price level remain null.
+For generated evaluation/scale profiles, the following development-only
+example uses the actual staged resolver explicitly (the generic ingestion
+entry point may otherwise use the conservative provider-ID resolver).
+It creates a fresh temporary database, ingests calls in manifest order and
+prints receipts and stored decision counts. Change the dataset directory
+to match your output. A fixed experimental clock after capture avoids using
+the current date for historical fixtures.
 
-## Scenarios and expected groupings
+```python
+import json
+import tempfile
+from contextlib import closing
+from datetime import datetime, timedelta
+from pathlib import Path
 
-| Scenario | How the generated dataset represents it |
-| --- | --- |
-| Cross-provider duplicate | Google and Yelp views of one entity have different provider IDs and record IDs, with variations in case, address abbreviation and coordinates. Their truth label is the same. |
-| Cross-run repeat | The same provider record keeps its provider-record ID and observation ID in later batches. Batch IDs and timestamps differ. |
-| Unchanged source | Alternate provider records keep identical simulated payload hashes across rounds. |
-| Refreshed source | The other records change their review count, or name when review count is absent. Their hashes change. |
-| Missing optional fields | Source payloads omit some optional fields. Pydantic serializes normalized defaults as null or empty lists, while `field_presence` preserves the source's original keys. |
-| Same name, different place | Two independent entities share a name but retain distinct labels, addresses and locations. Matching names alone should not force a merge. |
-| Exact replay | The call sequence references precisely the same batch file again, with the same batch ID and contents. |
+from src.db.connection import connect_db, initialize_database
+from src.ingestion import ingest_batch
+from src.resolution.staged import StagedResolver
 
-`expected_entity_id` is an evaluation label, **not** a database `poi_id` and not an
-ingestion field. A correct resolver may choose different actual POI identifiers.
-Compare grouping membership rather than requiring identical ID strings. The
-generator does not run the matcher to produce its expected answers.
+dataset = Path("synthetic-data/generated/restaurants_001")
+calls = json.loads((dataset / "ingestion_sequence.json").read_text())["calls"]
+now = max(datetime.fromisoformat(json.loads(
+    (dataset / call["batch_file"]).read_text())["captured_at"])
+    for call in calls) + timedelta(seconds=1)
 
-Expected labels describe the known identity in this fictional universe. They do
-not prescribe confidence values, merge-audit IDs or decision labels. With weak or
-missing evidence, a matcher may appropriately abstain; evaluate that separately
-from a mistaken merge. These datasets do not establish real-world matching quality.
+with tempfile.TemporaryDirectory() as folder:
+    db = Path(folder) / "experiment.sqlite3"
+    with closing(connect_db(db)) as connection:
+        initialize_database(connection)
+    for call in calls:
+        receipt = ingest_batch((dataset / call["batch_file"]).read_bytes(),
+                               db, resolver=StagedResolver(), now=now)
+        print(receipt.batch_id, receipt.status, receipt.counts)
+        if receipt.status != "committed":
+            raise RuntimeError(receipt.errors)
+    with closing(connect_db(db)) as connection:
+        print([tuple(row) for row in connection.execute(
+            "SELECT decision, COUNT(*) FROM observation_decisions GROUP BY decision")])
+```
 
-The hash covers the simulated source payload plus provider identity. It excludes
-collection timestamps so an unchanged record retains its hash across rounds.
-Raw source payloads are not persisted. Dataset IDs include a digest of the complete
-config and generator version, so different settings use a different ID namespace.
+Run that Python example with `uv run python` from `codebase/`, or save it
+as a development script under `synthetic-data/`. For larger profiles, measure
+ingestion separately from generation; the configured size is not a latency
+benchmark.
 
 ## Fixed fixtures
 
-| File | Meaning |
-| --- | --- |
-| `fixtures/example_batch.json` | Original Google example for Example Cafe. |
-| `fixtures/yelp_batch.json` | Yelp observation of that same cafe, with a different source identity and slight field variations. |
-| `fixtures/same_name_batch.json` | Two different places with identical names and different addresses/coordinates. Optional values include nulls. |
-| `fixtures/expected_fixtures.json` | Ordered fixture calls, one exact replay and four observation-to-entity evaluation labels. This file is not an ingestion batch. |
+| File/folder                       | Meaning                                                                                   |
+| --------------------------------- | ----------------------------------------------------------------------------------------- |
+| `fixtures/example_batch.json`     | Original Google example for Example Cafe.                                                 |
+| `fixtures/yelp_batch.json`        | Original Yelp view of the same cafe.                                                      |
+| `fixtures/same_name_batch.json`   | Two distinct places with identical names.                                                 |
+| `fixtures/expected_fixtures.json` | Independent labels and replay sequence for the original fixtures, not an ingestion batch. |
+| `fixtures/staged_example/`        | Kovan's two worked-example batches, walkthrough and explanatory README.                   |
+| `fixtures/realistic_demo/`        | New generated small demo snapshot with independent labels and a manifest.                 |
 
-Fixture hashes are illustrative strings inherited from the example style, not
-cryptographic claims about original provider responses. In contrast, the generator
-computes real SHA-256 digests of its simulated payloads. The historical fixture
-timestamps intentionally remain fixed and are unrelated to today's date.
-
-Use the operational commands in `../README.md` to initialise, ingest and inspect SQLite.
+The original fixed fixtures and staged examples are unchanged and still useful
+for regression checks. Historical fixture hashes remain illustrative; new
+generated data uses the actual producer's SHA-256 digest of simulated raw
+evidence. All timestamps are deliberately fixed.

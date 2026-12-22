@@ -1,0 +1,64 @@
+{
+  "generator_version": "synthetic/2",
+  "dataset_id": "syn_885dfd7da20c",
+  "synthetic": true,
+  "config": {
+    "seed": 42,
+    "entity_count": 10,
+    "rounds": 2,
+    "start_at": "2026-12-18T00:30:00Z",
+    "round_interval_hours": 1,
+    "retention_days": null,
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Jurong East, Singapore (simulated)",
+    "center": {
+      "latitude": 1.333,
+      "longitude": 103.742
+    },
+    "radius_m": 2000.0,
+    "postcode_prefix": "60",
+    "coordinate_jitter_m": 15.0,
+    "missing_field_probability": 0.0,
+    "challenge_probability": 0.0,
+    "scenario_overrides": [
+      {
+        "entity": 3,
+        "provider_id": "serpapi-yelp",
+        "scenario": "missing_unit"
+      },
+      {
+        "entity": 4,
+        "provider_id": "serpapi-yelp",
+        "scenario": "missing_location"
+      },
+      {
+        "entity": 5,
+        "provider_id": "serpapi-yelp",
+        "scenario": "address_conflict"
+      }
+    ],
+    "batch_size": 100,
+    "include_same_name_entities": true,
+    "include_replay": true,
+    "providers": [
+      {
+        "provider_id": "serpapi-google-maps",
+        "tool_name": "gmap.search",
+        "observation_prefix": "gmap:place"
+      },
+      {
+        "provider_id": "serpapi-yelp",
+        "tool_name": "yelp.search",
+        "observation_prefix": "yelp:business"
+      }
+    ]
+  },
+  "counts": {
+    "entities": 10,
+    "provider_records": 20,
+    "unique_batches": 4,
+    "observations": 40,
+    "ingestion_calls_including_replay": 5
+  }
+}

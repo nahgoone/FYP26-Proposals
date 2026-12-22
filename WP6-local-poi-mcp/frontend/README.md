@@ -21,12 +21,38 @@ locally, run `npm run build`, then `npm run preview`, and open
 [http://127.0.0.1:4173](http://127.0.0.1:4173). Both modes need the adjacent
 Python backend.
 
-## Worked example
+## Fixture series
 
-The two fixtures are the existing files in
-`codebase/synthetic-data/fixtures/staged_example/`. No data is fabricated by the
-frontend. The fixed fixture clock is 18 December 2026, 02:00 UTC (the same
-instant as Kovan's ingestion checks).
+The selector offers two groups. **Realistic Singapore demo** is loaded by
+default from the manifest in
+`codebase/synthetic-data/fixtures/realistic_demo/`. **Kovan's worked example**
+retains the original two batches in `fixtures/staged_example/`.
+All observations are fictional and generated or authored offline; no records
+or decisions are fabricated by the frontend. Both groups use the same
+persisted demo database and fixed fixture clock (18 December 2026, 02:00 UTC).
+Start on a fresh demo database to reproduce the counts for either series.
+
+### Realistic Singapore demo
+
+1. Select **1 · Seed places (Google Maps)** and click **Load & ingest**.
+   Ten places are stored, including two different branches with the same name.
+2. Select **2 · Cross-provider search (Yelp)**. In a fresh run, the staged
+   resolver returns seven safe matches and three ambiguous cases (missing
+   unit, missing location and conflicting house number).
+3. Select **3 · Google refresh (Google Maps)** and then **4 · Yelp refresh (Yelp)**,
+   clicking **Load & ingest** each time. The repeated provider identities are
+   recognized; some review-count metadata is refreshed.
+4. Re-select and ingest batch 1. The original receipt is returned, and no rows
+   are added.
+
+After all four unique batches, the verified counts are **13 POIs** (10 normal,
+3 unresolved), 20 sources, 40 observations, 40 decisions, 40 audit records,
+40 match-index rows and 4 receipts. Having more POIs than the 10 truth entities
+is intentional conservative handling of uncertainty; the UI displays actual
+resolver output and persisted records, not the expected grouping labels.
+See the dataset README for the full explanation.
+
+### Kovan's worked example
 
 On a fresh demo database:
 
@@ -64,7 +90,7 @@ migrates or overwrites the previous `poi-demo.sqlite3` or the main backend DB.
 For a fresh walkthrough, stop Vite and close any SQLite viewer holding the
 demo DB, move the v2 database and any matching WAL/SHM sidecars together to an
 archive directory (or move the entire ignored `.runtime/` directory), and
-restart Vite. Starting again at batch 1 reproduces the expected example.
+restart Vite. Starting again at batch 1 within the chosen series reproduces the expected example.
 The file is a real persisted SQLite database and can be opened using a
 SQLite viewer.
 

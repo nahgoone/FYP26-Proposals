@@ -1,0 +1,36 @@
+{
+  "seed": 42,
+  "entity_count": 100,
+  "rounds": 2,
+  "start_at": "2026-10-19T00:00:00Z",
+  "round_interval_hours": 24,
+  "retention_days": null,
+  "domain": "attraction",
+  "language": "en",
+  "location_text": "Marina Bay, Singapore (simulated)",
+  "center": {
+    "latitude": 1.287,
+    "longitude": 103.861
+  },
+  "radius_m": 2000,
+  "coordinate_jitter_m": 15,
+  "missing_field_probability": 0.2,
+  "include_same_name_entities": true,
+  "include_replay": true,
+  "providers": [
+    {
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.attraction.search",
+      "observation_prefix": "gmap:place"
+    },
+    {
+      "provider_id": "openstreetmap",
+      "tool_name": "osm.attraction.discover",
+      "observation_prefix": "osm:place"
+    }
+  ],
+  "postcode_prefix": "01",
+  "challenge_probability": 0.25,
+  "batch_size": 100,
+  "scenario_overrides": []
+}

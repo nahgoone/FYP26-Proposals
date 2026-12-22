@@ -4,11 +4,14 @@
   "rounds": 3,
   "start_at": "2026-10-19T00:00:00Z",
   "round_interval_hours": 24,
-  "retention_days": 30,
+  "retention_days": null,
   "domain": "restaurant",
   "language": "en",
-  "location_text": "Synthetic Singapore test area",
-  "center": {"latitude": 1.333, "longitude": 103.742},
+  "location_text": "Jurong East, Singapore (simulated)",
+  "center": {
+    "latitude": 1.333,
+    "longitude": 103.742
+  },
   "radius_m": 2000,
   "coordinate_jitter_m": 15,
   "missing_field_probability": 0.2,
@@ -25,5 +28,9 @@
       "tool_name": "yelp.search",
       "observation_prefix": "yelp:business"
     }
-  ]
+  ],
+  "postcode_prefix": "60",
+  "challenge_probability": 0.15,
+  "batch_size": 100,
+  "scenario_overrides": []
 }

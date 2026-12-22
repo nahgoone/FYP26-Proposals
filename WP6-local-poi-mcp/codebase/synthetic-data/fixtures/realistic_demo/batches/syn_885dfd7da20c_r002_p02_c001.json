@@ -1,0 +1,471 @@
+{
+  "schema_version": "poi-observation-batch/1.0",
+  "batch_id": "syn_885dfd7da20c_r002_p02_c001",
+  "request_id": "syn_885dfd7da20c_request_00004",
+  "captured_at": "2026-12-18T01:31:00Z",
+  "query_context": {
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Jurong East, Singapore (simulated)",
+    "center": {
+      "latitude": 1.333,
+      "longitude": 103.742
+    },
+    "radius_m": 2000.0
+  },
+  "observations": [
+    {
+      "observation_id": "yelp:business:sim-y-f17a8e53b5f1a3518620e67b",
+      "rank": 1,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-f17a8e53b5f1a3518620e67b",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "TEMBUSU KOPI & TOAST",
+      "address": "10 Tembusu Vale Rd, Singapore 600000",
+      "coordinates": {
+        "latitude": 1.3474136,
+        "longitude": 103.7419097
+      },
+      "categories": [
+        "Cafes"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.0,
+      "reviews_count": 35,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:84066275267e177245d0ec0fb7991549fdcdf4ee4e358a699da01f713771a720",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "tembusu-kopi-toast-f17a8e53b5",
+        "link": "https://example.invalid/biz/tembusu-kopi-toast-f17a8e53b5",
+        "price": "$",
+        "categories_raw": [
+          {
+            "title": "Cafes",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-5e2738a141ea7734f1791e9b",
+      "rank": 2,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-5e2738a141ea7734f1791e9b",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Tembusu Kopi & Toast",
+      "address": "10 Meranti Quay St, Singapore 600001",
+      "coordinates": {
+        "latitude": 1.3186812,
+        "longitude": 103.7420434
+      },
+      "categories": [
+        "Cafes"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.5,
+      "reviews_count": 83,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:9841ff05fd428bca83263cd69333ed2ff24645c3a82da38d9513effdfd623e40",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "tembusu-kopi-toast-5e2738a141",
+        "link": "https://example.invalid/biz/tembusu-kopi-toast-5e2738a141",
+        "price": "$$",
+        "categories_raw": [
+          {
+            "title": "Cafes",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-7605b2043221bfcc3e835802",
+      "rank": 3,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-7605b2043221bfcc3e835802",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Cedar Claypot Kitchen",
+      "address": "10 Juniper Rise Ave, Singapore 600002",
+      "coordinates": {
+        "latitude": 1.3321917,
+        "longitude": 103.7539301
+      },
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.0,
+      "reviews_count": 163,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:e1af9c5cdcae3fafdfd2303d93292d29815a903a452e17b12d51897b0d009667",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "cedar-claypot-kitchen-7605b20432",
+        "link": "https://example.invalid/biz/cedar-claypot-kitchen-7605b20432",
+        "price": "$$$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-3e9e41af250d138c44f32fcc",
+      "rank": 4,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-3e9e41af250d138c44f32fcc",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Saffron Trail Kitchen",
+      "address": null,
+      "coordinates": null,
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 3.0,
+      "reviews_count": 99,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:8b1b2f8df528671e588560a2fe6070037f39da29a8bb48d2f4b244cefbbf2a80",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "saffron-trail-kitchen-3e9e41af25",
+        "link": "https://example.invalid/biz/saffron-trail-kitchen-3e9e41af25",
+        "price": "$$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-e803ce297767b0ed3feb69d9",
+      "rank": 5,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-e803ce297767b0ed3feb69d9",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Nanyang Hearth Cafe",
+      "address": "110 Cedar Finch St, Singapore 600004",
+      "coordinates": {
+        "latitude": 1.335626,
+        "longitude": 103.7268829
+      },
+      "categories": [
+        "Cafes"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.0,
+      "reviews_count": 43,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:314c05b34b74edb06328ac9042e3646291757f0db55d6a6bd5d1ce0c2c747df5",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "nanyang-hearth-cafe-e803ce2977",
+        "link": "https://example.invalid/biz/nanyang-hearth-cafe-e803ce2977",
+        "price": "$",
+        "categories_raw": [
+          {
+            "title": "Cafes",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-294e221922ff3a34c2bc8b20",
+      "rank": 6,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-294e221922ff3a34c2bc8b20",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Pandan Leaf Bistro",
+      "address": "10 Pandan Grove Ave, #03-15, Singapore 600005",
+      "coordinates": {
+        "latitude": 1.3305444,
+        "longitude": 103.7419924
+      },
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 3.5,
+      "reviews_count": 31,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:f8d341e3129131e6fe0b090849624a1d9fd036b6c7580a8525a267e53fcbd476",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "pandan-leaf-bistro-294e221922",
+        "link": "https://example.invalid/biz/pandan-leaf-bistro-294e221922",
+        "price": "$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-e0d1c92e2798b4f6b8d1955e",
+      "rank": 7,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-e0d1c92e2798b4f6b8d1955e",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "GOLDEN KETTLE KOPITIAM",
+      "address": "10 Orchid Deck Rd, Singapore 600006",
+      "coordinates": {
+        "latitude": 1.3474126,
+        "longitude": 103.7421141
+      },
+      "categories": [
+        "Cafes"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.0,
+      "reviews_count": 37,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:24860ba58ab452386eed467a311660f25c6be2fc9a39adf8076f4fa6d7f610da",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "golden-kettle-kopitiam-e0d1c92e27",
+        "link": "https://example.invalid/biz/golden-kettle-kopitiam-e0d1c92e27",
+        "price": "$$",
+        "categories_raw": [
+          {
+            "title": "Cafes",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-17a4026917be1d199951c7fc",
+      "rank": 8,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-17a4026917be1d199951c7fc",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "MERANTI NOODLE HOUSE",
+      "address": "10 Willow Tiffin St, Singapore 600007",
+      "coordinates": {
+        "latitude": 1.3301865,
+        "longitude": 103.7442521
+      },
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 3.5,
+      "reviews_count": 93,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:c7d29d3e56580b7f078eab0d0e607e840fe6cb08ce808f2425efcc807e072227",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "meranti-noodle-house-17a4026917",
+        "link": "https://example.invalid/biz/meranti-noodle-house-17a4026917",
+        "price": "$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-0b3746c856ef0bf8dfea3770",
+      "rank": 9,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-0b3746c856ef0bf8dfea3770",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "Lime & Chilli Kitchen",
+      "address": "10 Harbour Amber Blvd, #02-18, Singapore 600008",
+      "coordinates": {
+        "latitude": 1.3296399,
+        "longitude": 103.7481332
+      },
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 4.0,
+      "reviews_count": 58,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:2987708bb8b022a43d7b165a1fc5980f5c9b71ece78f936f245287ef38265a3e",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "lime-chilli-kitchen-0b3746c856",
+        "link": "https://example.invalid/biz/lime-chilli-kitchen-0b3746c856",
+        "price": "$$$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "yelp:business:sim-y-4534aae8483bf1b612b2d93b",
+      "rank": 10,
+      "provider_id": "serpapi-yelp",
+      "tool_name": "yelp.search",
+      "provider_record_id": "sim-y-4534aae8483bf1b612b2d93b",
+      "observed_at": "2026-12-18T01:30:58Z",
+      "name": "BLUE TIFFIN CORNER",
+      "address": "10 Copperleaf Rd, Singapore 600009",
+      "coordinates": {
+        "latitude": 1.3443666,
+        "longitude": 103.7422204
+      },
+      "categories": [
+        "Restaurants"
+      ],
+      "phone": null,
+      "url": null,
+      "rating": 5.0,
+      "reviews_count": 235,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:d3719a41fb973cf48e9b016668c3298abc5ce774db1c3a079c9c0a1a9eab69f0",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "yelp_slug": "blue-tiffin-corner-4534aae848",
+        "link": "https://example.invalid/biz/blue-tiffin-corner-4534aae848",
+        "price": "$",
+        "categories_raw": [
+          {
+            "title": "Restaurants",
+            "link": "https://example.invalid/categories/food"
+          }
+        ],
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    }
+  ],
+  "within_batch_links": [],
+  "provider_errors": [],
+  "extensions": {
+    "country": "SG",
+    "synthetic": true,
+    "generator_version": "synthetic/2",
+    "producer": "wp6-producer/1"
+  }
+}

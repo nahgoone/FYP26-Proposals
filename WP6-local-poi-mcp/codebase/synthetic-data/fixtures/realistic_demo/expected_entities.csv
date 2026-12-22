@@ -1,0 +1,11 @@
+expected_entity_id,entity_number,entity_scenario,domain,subtype,name,address,latitude,longitude,categories_json
+truth_syn_885dfd7da20c_00001,1,same_name_branch,restaurant,cafe,Tembusu Kopi & Toast,"10 Tembusu Vale Road, Singapore 600000",1.3473891,103.742,"[""Cafe""]"
+truth_syn_885dfd7da20c_00002,2,same_name_branch,restaurant,cafe,Tembusu Kopi & Toast,"10 Meranti Quay Street, Singapore 600001",1.3186109,103.742,"[""Cafe""]"
+truth_syn_885dfd7da20c_00003,3,ordinary,restaurant,restaurant,Cedar Claypot Kitchen,"10 Juniper Rise Avenue, #04-12, Singapore 600002",1.3323247,103.7539364,"[""Restaurant""]"
+truth_syn_885dfd7da20c_00004,4,ordinary,restaurant,restaurant,Saffron Trail Kitchen,"10 Banyan Lantern Road, Singapore 600003",1.3360349,103.7434381,"[""Restaurant""]"
+truth_syn_885dfd7da20c_00005,5,ordinary,restaurant,cafe,Nanyang Hearth Cafe,"10 Cedar Finch Street, Singapore 600004",1.3356127,103.7268783,"[""Cafe""]"
+truth_syn_885dfd7da20c_00006,6,ordinary,restaurant,restaurant,Pandan Leaf Bistro,"10 Pandan Grove Avenue, #03-15, Singapore 600005",1.3305364,103.7420356,"[""Restaurant""]"
+truth_syn_885dfd7da20c_00007,7,ordinary,restaurant,cafe,Golden Kettle Kopitiam,"10 Orchid Deck Road, Singapore 600006",1.3475328,103.7420792,"[""Cafe""]"
+truth_syn_885dfd7da20c_00008,8,ordinary,restaurant,restaurant,Meranti Noodle House,"10 Willow Tiffin Street, Singapore 600007",1.3302975,103.7442225,"[""Restaurant""]"
+truth_syn_885dfd7da20c_00009,9,ordinary,restaurant,restaurant,Lime & Chilli Kitchen,"10 Harbour Amber Boulevard, #02-18, Singapore 600008",1.3296326,103.7481423,"[""Restaurant""]"
+truth_syn_885dfd7da20c_00010,10,ordinary,restaurant,restaurant,Blue Tiffin Corner,"10 Copperleaf Road, Singapore 600009",1.3442486,103.7422619,"[""Restaurant""]"

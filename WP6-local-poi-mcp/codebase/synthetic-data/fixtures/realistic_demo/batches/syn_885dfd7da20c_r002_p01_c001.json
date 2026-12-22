@@ -1,0 +1,406 @@
+{
+  "schema_version": "poi-observation-batch/1.0",
+  "batch_id": "syn_885dfd7da20c_r002_p01_c001",
+  "request_id": "syn_885dfd7da20c_request_00003",
+  "captured_at": "2026-12-18T01:30:00Z",
+  "query_context": {
+    "domain": "restaurant",
+    "language": "en",
+    "location_text": "Jurong East, Singapore (simulated)",
+    "center": {
+      "latitude": 1.333,
+      "longitude": 103.742
+    },
+    "radius_m": 2000.0
+  },
+  "observations": [
+    {
+      "observation_id": "gmap:place:sim-g-d4f9db2e0183693af47edd49",
+      "rank": 1,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-d4f9db2e0183693af47edd49",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Tembusu Kopi & Toast",
+      "address": "10 Tembusu Vale Road, Singapore 600000",
+      "coordinates": {
+        "latitude": 1.3474017,
+        "longitude": 103.7419053
+      },
+      "categories": [
+        "Cafe"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/tembusu-kopi-toast-600000",
+      "rating": 4.1,
+      "reviews_count": 421,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:42a4a327d050d4dca09a0fcf85679927aed049199c3d3b6402c80f13406b67c8",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-29cab694f92704713c544a79",
+      "rank": 2,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-29cab694f92704713c544a79",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Tembusu Kopi & Toast",
+      "address": "10 Meranti Quay Street, Singapore 600001",
+      "coordinates": {
+        "latitude": 1.3186811,
+        "longitude": 103.7419696
+      },
+      "categories": [
+        "Cafe"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/tembusu-kopi-toast-600001",
+      "rating": 3.8,
+      "reviews_count": 321,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:466e5333213d298851674164f6e46fd71f3ed86d23b5ece700f46b64356e8c8d",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-8d629288f21dfe385c8c6585",
+      "rank": 3,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-8d629288f21dfe385c8c6585",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Cedar Claypot Kitchen",
+      "address": "10 Juniper Rise Avenue, #04-12, Singapore 600002",
+      "coordinates": {
+        "latitude": 1.3322992,
+        "longitude": 103.7540358
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/cedar-claypot-kitchen-600002",
+      "rating": 3.6,
+      "reviews_count": 575,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:bddba054ae650a4a02c536659cbb03a275cbfd5768ccd2aad05507c4130fc93b",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-d98de68c917189eff23ef066",
+      "rank": 4,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-d98de68c917189eff23ef066",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Saffron Trail Kitchen",
+      "address": "10 Banyan Lantern Road, Singapore 600003",
+      "coordinates": {
+        "latitude": 1.3359244,
+        "longitude": 103.7434835
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/saffron-trail-kitchen-600003",
+      "rating": 3.5,
+      "reviews_count": 47,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:92738a5dbcb1fa5504d5b0c25738d9d2a2d29a1da29ca77f3f3522b58d318805",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-0cf8cc1f933c8aaf2b3429e8",
+      "rank": 5,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-0cf8cc1f933c8aaf2b3429e8",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Nanyang Hearth Cafe",
+      "address": "10 Cedar Finch Street, Singapore 600004",
+      "coordinates": {
+        "latitude": 1.335662,
+        "longitude": 103.7267578
+      },
+      "categories": [
+        "Cafe"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/nanyang-hearth-cafe-600004",
+      "rating": 4.9,
+      "reviews_count": 24,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:c52c6cbf84dfb420282916b7d926872b1ca0384d8c9cb954dcb0f9aa0bc68bf2",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-b45dfdf2c767525e1986f266",
+      "rank": 6,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-b45dfdf2c767525e1986f266",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Pandan Leaf Bistro",
+      "address": "10 Pandan Grove Avenue, #03-15, Singapore 600005",
+      "coordinates": {
+        "latitude": 1.3306233,
+        "longitude": 103.7419432
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/pandan-leaf-bistro-600005",
+      "rating": 4.2,
+      "reviews_count": 604,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:440d80a05a87182a0e1cb379e0bf101c424e04823bc40302223e43fc900d3db2",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-e7e8403730d7379f6eed58e6",
+      "rank": 7,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-e7e8403730d7379f6eed58e6",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Golden Kettle Kopitiam",
+      "address": "10 Orchid Deck Road, Singapore 600006",
+      "coordinates": {
+        "latitude": 1.3475973,
+        "longitude": 103.7421484
+      },
+      "categories": [
+        "Cafe"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/golden-kettle-kopitiam-600006",
+      "rating": 3.5,
+      "reviews_count": 59,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:3f02d9926b85d6ba2d1c71da70a52d50f4f915a9663c2d5f37f30587f51b255b",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-2370dfd3c66c2cfc6f4c7e50",
+      "rank": 8,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-2370dfd3c66c2cfc6f4c7e50",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Meranti Noodle House",
+      "address": "10 Willow Tiffin Street, Singapore 600007",
+      "coordinates": {
+        "latitude": 1.3302375,
+        "longitude": 103.7441692
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/meranti-noodle-house-600007",
+      "rating": 3.3,
+      "reviews_count": 218,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:b7efca654c07198fbf657fb0be6577a60ca9356009ffdf1ff9d43aa9b7b4dcc0",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-a69ea1a2f79eea8616bc7d14",
+      "rank": 9,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-a69ea1a2f79eea8616bc7d14",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Lime & Chilli Kitchen",
+      "address": "10 Harbour Amber Boulevard, #02-18, Singapore 600008",
+      "coordinates": {
+        "latitude": 1.3296749,
+        "longitude": 103.7481328
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/lime-chilli-kitchen-600008",
+      "rating": 3.6,
+      "reviews_count": 54,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:bd658556e16458a65cda4366806596ca91e8d3720116635973c36a9f583e3fc1",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    },
+    {
+      "observation_id": "gmap:place:sim-g-9bed05eebe20bd8f5a54ab32",
+      "rank": 10,
+      "provider_id": "serpapi-google-maps",
+      "tool_name": "gmap.search",
+      "provider_record_id": "sim-g-9bed05eebe20bd8f5a54ab32",
+      "observed_at": "2026-12-18T01:29:58Z",
+      "name": "Blue Tiffin Corner",
+      "address": "10 Copperleaf Road, Singapore 600009",
+      "coordinates": {
+        "latitude": 1.34422,
+        "longitude": 103.7422457
+      },
+      "categories": [
+        "Restaurant"
+      ],
+      "phone": null,
+      "url": "https://example.invalid/blue-tiffin-corner-600009",
+      "rating": 3.4,
+      "reviews_count": 658,
+      "price_level": null,
+      "field_presence": [
+        "name",
+        "address",
+        "coordinates",
+        "categories",
+        "url",
+        "rating",
+        "reviews_count"
+      ],
+      "raw_payload_hash": "sha256:c9d1093bfd7dd02f725a0a9278250bdad82c9db49790f86d99cea31c321b378b",
+      "retention_class": "project-use",
+      "expires_at": null,
+      "extensions": {
+        "price": "$$$",
+        "rating_scale": "provider stars 0-5, unchanged"
+      }
+    }
+  ],
+  "within_batch_links": [],
+  "provider_errors": [],
+  "extensions": {
+    "country": "SG",
+    "synthetic": true,
+    "generator_version": "synthetic/2",
+    "producer": "wp6-producer/1"
+  }
+}
