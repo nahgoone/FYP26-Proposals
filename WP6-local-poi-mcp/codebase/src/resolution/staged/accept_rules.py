@@ -9,16 +9,19 @@ P2  (off) same name and only one kind of location evidence.
 P3  (off) Part B's test setting T2: same name + the same validated phone.
 """
 
-from src.resolution.staged.safeguards import ADDRESS_AGREES, SAME_NAME
+from src.resolution.staged.safeguards import ADDRESS_AGREES, MISSING_UNIT, SAME_NAME
 
 
 class StrictLocationRule:
-    """P0, or P1 when the name state is KNOWN_ALIAS."""
+    """P0, or P1 when the name state is KNOWN_ALIAS. A name that differs only by
+    a branch label (BRANCH_EQUIVALENT, candidate rule B) never passes: the label
+    can name a branch or a part of a place."""
+    NAMES = SAME_NAME - {"BRANCH_EQUIVALENT"}
 
     def check(self, ev, safeguards_failed):
         """Returns (passes before major conflicts, failed parts)."""
         failed = []
-        if ev["name"] not in SAME_NAME:
+        if ev["name"] not in self.NAMES:
             failed.append("name")
         if ev["address"] not in ADDRESS_AGREES:
             failed.append("address")
@@ -37,14 +40,17 @@ class StrictLocationRule:
 class OneLocationRule:
     """P2 (Part A 9.3, switched off): same name (exact or token), no major
     conflict, the safeguards pass, and either the address agrees while one side
-    has no map point, or the points are CLOSE while one side has no address."""
+    has no map point, or the points are CLOSE while one side has no address.
+    Candidate rule C never reaches this rule: a needed unit must still match."""
     label = "P2"
 
     def __init__(self, enabled):
         self.enabled = enabled
 
-    def passes(self, ev, conflicts, safeguards_failed):
+    def passes(self, ev, conflicts, safeguards_failed, unit_required):
         if not self.enabled or conflicts or safeguards_failed:
+            return False
+        if unit_required and ev["unit"] in MISSING_UNIT:
             return False
         if ev["name"] not in ("EXACT_NORMALIZED", "TOKEN_EQUIVALENT"):
             return False
@@ -73,13 +79,13 @@ class AcceptRules:
         self.p2 = OneLocationRule(policy.p2_one_location)
         self.p3 = NameAndPhoneRule(policy.t2_phone_rule)
 
-    def evaluate(self, ev, conflicts, safeguards_failed, only_candidate):
+    def evaluate(self, ev, conflicts, safeguards_failed, unit_required, only_candidate):
         """Returns (passes, label of the rule that passed or of the strict rule, failed parts)."""
         ok, failed = self.strict.check(ev, safeguards_failed)
         label = self.strict.label(ev)
         if ok and not conflicts:
             return True, label, failed
-        if self.p2.passes(ev, conflicts, safeguards_failed):
+        if self.p2.passes(ev, conflicts, safeguards_failed, unit_required):
             return True, self.p2.label, failed
         if self.p3.passes(ev, conflicts, only_candidate):
             return True, self.p3.label, failed

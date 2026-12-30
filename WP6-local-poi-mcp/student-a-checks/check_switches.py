@@ -11,7 +11,9 @@ import sys
 import harness
 from harness import MemoryStore, RunSettings, run
 from src.resolution.staged import DEFAULT_POLICY, MatchPolicy, RepeatableIds, StagedResolver
+from src.resolution.staged.cleaning import parse_address
 from src.resolution.staged.safeguards import Designators, KnownDisagreement, Safeguards
+from src.resolution.staged.searches import AddressSearch
 
 ok = fail = 0
 
@@ -49,11 +51,17 @@ def batch(bid, domain, *observations, country="SG"):
 # ---------- the default policy ----------
 check("default: X2 relaxation on", DEFAULT_POLICY.x2_same_address, True)
 check("default: R2 on", DEFAULT_POLICY.r2_fallback_key, True)
-check("default: country from the producer", DEFAULT_POLICY.country_source, "producer")
+check("default: the country is always Singapore", DEFAULT_POLICY.country, "SG")
+try:
+    MatchPolicy(country="XX")
+    check("another country is refused", "accepted", "refused")
+except ValueError:
+    check("another country is refused", "refused", "refused")
 check("default: switched-off rules stay off",
       [DEFAULT_POLICY.p2_one_location, DEFAULT_POLICY.t2_phone_rule, DEFAULT_POLICY.t4_large_places,
        DEFAULT_POLICY.possible_duplicate_rule, DEFAULT_POLICY.street_word_swaps,
-       DEFAULT_POLICY.name_filler_words, DEFAULT_POLICY.name_branch_tag], [False] * 7)
+       DEFAULT_POLICY.name_filler_words, DEFAULT_POLICY.name_branch_tag,
+       DEFAULT_POLICY.missing_unit_accepted], [False] * 8)
 check("as written: R2 and the X2 relaxation off",
       (MatchPolicy.as_written().r2_fallback_key, MatchPolicy.as_written().x2_same_address), (False, False))
 
@@ -75,10 +83,10 @@ store, dec, *_ = run([batch("c1", "restaurant", obs(G, "g-1", "Example Bistro", 
 check("a record with a listing ID still uses R1", dec[1]["rule_id"], "R1")
 idx = MemoryStore()
 p1 = idx.new_place(harness.clean_observation(obs(Y, None, "Example Bistro", addr, HERE), "restaurant", "s1",
-                                             DEFAULT_POLICY, "SG"), "SEED", fallback_key="k")
+                                             DEFAULT_POLICY), "SEED", fallback_key="k")
 p2 = idx.new_place(harness.clean_observation(obs(Y, None, "Example Bistro", addr, NEAR), "restaurant", "s2",
-                                             DEFAULT_POLICY, "SG"), "SEED", fallback_key="k")
-inc = harness.clean_observation(obs(Y, None, "Example Bistro", addr, HERE), "restaurant", "s3", DEFAULT_POLICY, "SG")
+                                             DEFAULT_POLICY), "SEED", fallback_key="k")
+inc = harness.clean_observation(obs(Y, None, "Example Bistro", addr, HERE), "restaurant", "s3", DEFAULT_POLICY)
 r = StagedResolver(DEFAULT_POLICY)
 r.known.fallback.key_for = lambda record: "k"
 check("R2: a key with two owners is not used", (r.known.check(inc, idx) is None), True)
@@ -116,16 +124,52 @@ check("plan: the unsure record has its own unresolved place",
       [p["status"] for p in plan["new_pois"]], ["normal", "unresolved"])
 check("plan: one audit record per decision, linked by ID",
       [a["merge_audit_id"] for a in plan["assignments"]] == [a["merge_audit_id"] for a in plan["audits"]], True)
-check("plan: audit records keep no distances in metres",
-      any(b["evidence"]["distance_m"] is not None for a in plan["audits"]
-          for e in a["decision_json"]["candidate_evidence"] for b in e.get("bundles", [])), False)
-check("plan: audit records hold no names or addresses",
-      "Example Inn" in str(plan["audits"]) or "Example Road" in str(plan["audits"]), False)
+
+
+def metres(audits):
+    """The distances in the audit records: each bundle's, then the location search's."""
+    return ([b["evidence"]["distance_m"] for a in audits for e in a["decision_json"]["candidate_evidence"]
+             for b in e.get("bundles", [])],
+            [(a["decision_json"]["search"] or {}).get("last_location_distance_m") for a in audits])
+
+
+check("plan: audit records keep distances in metres, 2 decimals (BT06)", metres(plan["audits"]),
+      ([15.72, 15.72, 0.0], [None, 15.72, 0.0]))     # nearest stored point; the third record is on it
+quiet = StagedResolver(MatchPolicy(name="no_distances", audit_keeps_distances=False), ids=RepeatableIds())
+left_out = quiet.resolve_detailed(batch("g2", "hotel", *[dict(o) for o in res.batch["observations"]]), MemoryStore())
+check("plan: the setting can leave the distances out", metres(left_out.plan_dict()["audits"]),
+      ([None] * 3, [None] * 3))
+check("plan: audit records hold no name, address, phone, map point or rating (BT06)",
+      [w for w in ("Example Inn", "Example Road", "103.8", "1.3001", "rating") if w in str(plan["audits"])], [])
 check("plan: one index entry per record", len(plan["match_index"]), 3)
 check("plan: the same input gives the same audit IDs",
       [a["merge_audit_id"] for a in StagedResolver(DEFAULT_POLICY, ids=RepeatableIds()).resolve_detailed(
           batch("g1", "hotel", *[dict(o) for o in res.batch["observations"]]), MemoryStore()).plan_dict()["audits"]],
       [a["merge_audit_id"] for a in plan["audits"]])
+
+# ---------- the same-provider flag looks at every listing of the matched place (Part A 8.1) ----------
+A = "10 Example Road Singapore 111111"
+store, dec, *_ = run([batch("h1", "hotel", obs(O, "node/7", "Example Hotel", "10 Example Road Singapore", (1.3040, 103.832))),
+                      batch("h2", "hotel", obs(G, "g-7", "Example Hotel", A, (1.3045, 103.832))),
+                      batch("h3", "hotel", obs(G, "g-8", "Example Hotel", A, (1.3035, 103.832)))], DEFAULT_POLICY)
+passed = [b["bundle_ref"] for b in dec[2]["candidate_evidence"][0]["bundles"] if b["accept_rule"]]
+check("flag: only the OpenStreetMap listing passed", passed, ["openstreetmap:node/7@v1"])
+check("flag: set, because the place already has a Google listing", (dec[2]["rule_id"], dec[2]["flags"]),
+      ("R5", ["SAME_PROVIDER_DUPLICATE_LISTING"]))
+check("flag: not set for the first Google listing", (dec[1]["rule_id"], dec[1]["flags"]), ("R5", []))
+
+# ---------- a cut-off address search: only a clear difference goes last (Part A 8.4) ----------
+part = {"tower a": "8 Example Street, Tower A, #02-15", "tower b": "8 Example Street, Tower B, #02-15",
+        "none": "8 Example Street, #02-15", "unreadable": "8 Example Street, Tower A, Tower B, #02-15",
+        "unreadable, other unit": "8 Example Street, Tower A, Tower B, #03-01",
+        "other unit": "8 Example Street, Tower A, #03-01", "no unit": "8 Example Street, Tower A"}
+part = {k: parse_address(v) for k, v in part.items()}
+for incoming, stored, want in (("tower a", "tower a", True), ("tower a", "tower b", False), ("tower a", "none", True),
+                               ("none", "tower b", True), ("tower a", "unreadable", True), ("unreadable", "tower b", True),
+                               ("none", "unreadable", True), ("tower a", "unreadable, other unit", True),
+                               ("tower a", "other unit", False), ("tower a", "no unit", True)):
+    check(f"address search: stored '{stored}' is in the first part for '{incoming}'",
+          AddressSearch.first_part(part[incoming], part[stored]), want)
 
 # ---------- a rule class can be taken out on its own ----------
 r = StagedResolver(DEFAULT_POLICY)

@@ -21,10 +21,12 @@ codebase/.venv/bin/python student-a-checks/run_all.py
 
 | Script | What it checks | Expected |
 | --- | --- | --- |
-| `check_part_b.py` | Every test case in Match Guide Part B, run end to end | 64 of 65. The one known mismatch is TC32a: Part A 7.3 has no Google "Zoo" category row, so the expected answer in Part B cannot happen. |
+| `check_part_b.py` | The test cases TC1 to TC34, PD, SY, CT, B.9 and RB01 of Match Guide Part B, run end to end | 63 of 63 |
+| `check_address_reader.py` | The address reader and the Singapore setting: every row of the guide's address table (Part A 7.2), other ways of writing units and house numbers, and TC35, TC36 and BT01 | 79 passed |
 | `check_x2_relaxation.py` | The X2 relaxation (a different name at the same address), off and on | 7 passed |
-| `check_name_street.py` | The three tested name and street relaxations: off by default; when on, only the intended cases change | 170 passed |
-| `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format; removing one rule class | 31 passed |
+| `check_name_street.py` | The three switches of candidate rule B: off by default; when on, only the intended cases change | 170 passed |
+| `check_candidate_rules.py` | The candidate rules A, B and C, all off by default (BT32 to BT38) | 30 passed |
+| `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format and its distances; the same-provider flag; the cut-off address search; removing one rule class | 46 passed |
 | `check_producer.py` | Producer mapping rules on invented saved outputs | 31 passed |
 | `check_no_producer.py` | Without `src/producer/`, every other module still imports, and a batch is still decided | 1 passed |
 | `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |

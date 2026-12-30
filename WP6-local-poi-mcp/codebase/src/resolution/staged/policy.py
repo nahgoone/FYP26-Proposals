@@ -26,7 +26,7 @@ T4_LARGE_PLACE_LABELS = frozenset({
 # ---- Versions (Part B, B.2; Part A 7.1 asks every cleaned value to carry one)
 VERSIONS = {
     "normalization": "normalization-dev-03",
-    "address_parser": "address-sg-dev-02",
+    "address_parser": "address-sg-dev-03",
     "taxonomy": "taxonomy-dev-01",
     "identity_policy": "identity-dev-04",
     "phone_validator": "sg-phone-regex-1",
@@ -39,22 +39,17 @@ EARTH_RADIUS_M = 6_371_000.0
 @dataclass(frozen=True)
 class MatchPolicy:
     """Which parts of Part A are on. The defaults are the adopted rules:
-    Part A as written, plus the X2 relaxation adopted by the supervisor, the
-    country taken from the producer's setting, and R2 on (it only acts on a
-    record with no listing ID, which the shared batch format does not allow
-    today). `MatchPolicy.as_written()` gives Part A exactly as written."""
+    Part A as written, plus the X2 relaxation adopted by the supervisor, and R2
+    on (it only acts on a record with no listing ID, which the shared batch
+    format does not allow today). `MatchPolicy.as_written()` gives Part A exactly as written."""
 
     name: str = "default"
     config_label: str = "T3_TEST_ONLY"
 
-    # Part A 7.2, where the country comes from:
-    #   "producer" = the country the producer wrote into the batch
-    #                (extensions.country, e.g. "SG"); a batch without it is
-    #                treated as unknown (the supervisor's decision).
-    #   "record"   = only from the record itself ("Singapore" read as the
-    #                locality, or a +65 phone). Never from the search text.
-    #   "unknown"  = Part A's written default: no country.
-    country_source: str = "producer"
+    # Part A 7.2, where the country comes from: WP6 is Singapore only, so
+    # postcodes and phone numbers are always read as Singapore ones, whatever
+    # the batch says. The cleaning functions know no other country.
+    country: str = "SG"
 
     # Part A 8.2, records from the same batch: "all" = a record sees what
     # earlier records of the same batch created (proposed default);
@@ -78,28 +73,32 @@ class MatchPolicy:
     t4_large_places: bool = False      # larger distances for large places
     possible_duplicate_rule: bool = False   # Part A 9.4 draft, not agreed
 
-    # Tested relaxations, not adopted (all off): more street-word swaps;
-    # names compared without filler words; names compared without a branch tag.
+    # The candidate rules A, B and C (Part A 9.3), tested but not adopted, so
+    # all off. A is p2_one_location above.
+    # B: more street-word swaps; names compared without filler words; names
+    # compared without a branch tag (such a pair ends as AMBIGUOUS).
     street_word_swaps: bool = False
     name_filler_words: bool = False
     name_branch_tag: bool = False
+    # C: a missing unit does not fail G3 inside P0 and P1; a different or an
+    # unreadable unit still does.
+    missing_unit_accepted: bool = False
 
-    # The audit record keeps distances in metres only once agreed with storage
-    # (Part A 11.4). The full decision record always has them.
-    audit_keeps_distances: bool = False
+    # The audit record keeps distances in metres, for example 11.12 (Part A
+    # 11.4). They are numbers we work out, not copies of a provider's value.
+    audit_keeps_distances: bool = True
 
     def __post_init__(self):
-        if self.country_source not in {"unknown", "record", "producer"}:
-            raise ValueError("country_source must be 'unknown', 'record' or 'producer'")
+        if self.country != "SG":
+            raise ValueError("country must be 'SG': the cleaning reads Singapore addresses and phones only")
         if self.same_batch_visibility not in {"all", "exact_id_only"}:
             raise ValueError("same_batch_visibility must be 'all' or 'exact_id_only'")
 
     @classmethod
     def as_written(cls, **changes):
         """Part A exactly as written (the first test run's main settings):
-        country from the record, X2 as written, R2 off."""
-        base = cls(name="main", country_source="record", x2_same_address=False,
-                   r2_fallback_key=False)
+        X2 as written, R2 off."""
+        base = cls(name="main", x2_same_address=False, r2_fallback_key=False)
         return replace(base, **changes)
 
     def switches(self):

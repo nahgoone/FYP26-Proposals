@@ -12,7 +12,7 @@ All records here are invented. Nothing comes from a real provider.
      unit (`#02-05`) that the stored listings do not have.
 
 Both batches say `"country": "SG"` in `extensions`. The producer writes this
-setting.
+label. The matching always reads addresses and phones as Singapore ones.
 
 ## What happens
 
@@ -35,8 +35,8 @@ For each batch it has four parts:
 - `plan`: the plan in the shared format. It contains:
   - `assignments`, where `confidence` is empty because no score is made;
   - `new_pois`;
-  - one audit record per decision. Audit records hold no names, addresses or
-    distances;
+  - one audit record per decision. Audit records hold distances in metres, but
+    no names or addresses;
   - `match_index`, the cleaned keys and the cleaned record that storage keeps
     so it can answer the lookups. Unlike the audit records, this does hold
     names and addresses, so it must be deleted along with the record it came

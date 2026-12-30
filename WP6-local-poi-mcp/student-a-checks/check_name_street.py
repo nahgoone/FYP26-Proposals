@@ -104,7 +104,7 @@ def obs(pid, rid, name, address, point):
 
 
 def process(store, o, settings):
-    inc = clean_observation(o, "hotel", "b", settings, declared_country="SG")
+    inc = clean_observation(o, "hotel", "b", settings)
     result = decide(inc, store, settings)
     rec = build_record(inc, result, settings)
     return rec, apply(store, inc, result, rec)

@@ -112,23 +112,26 @@ class AddressSearch(Search):
 
     @staticmethod
     def first_part(incoming, stored):
-        """Same unit, missing or unparsed unit, or a designator on one side only."""
-        one_sided = (incoming["designator"] is None) != (stored["designator"] is None)
-        if one_sided:
-            return True
-        if incoming["designator"] != stored["designator"]:
+        """Only a clear difference puts a place in the second part (Part A 8.4):
+        two readable designators that differ, or a different unit in the same
+        building. A designator that is unreadable, or on one side only, is no
+        clear difference."""
+        states = {incoming["status"]["designator"], stored["status"]["designator"]}
+        if states == {"PRESENT"} and incoming["designator"] != stored["designator"]:
             return False
+        if states not in ({"PRESENT"}, {"MISSING"}):
+            return True
         return (stored["status"]["unit"] in {"MISSING", "UNPARSED"}
                 or stored["unit"] == incoming["unit"])
 
 
 class PostcodeSearch(Search):
-    """B4: the same full postcode in a known country. Never complete enough."""
-    name, skip_reason = "postcode", "no postcode read (country unknown or none in address)"
+    """B4: the same full Singapore postcode. Never complete enough."""
+    name, skip_reason = "postcode", "no postcode read"
 
     def run(self, record, view, accept_m):
         a = record["address"]
-        if a["status"]["postcode"] != "PRESENT" or record["country"] is None:
+        if a["status"]["postcode"] != "PRESENT":
             return None
         hits = sorted({p for p, _ in view.bundles_by_postcode(record["country"], a["postcode"])})
         kept, cut_off = _limit(hits)

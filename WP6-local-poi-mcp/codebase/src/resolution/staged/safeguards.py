@@ -15,8 +15,9 @@ which only reuse a known listing). Where each one lives:
 """
 
 SAME_NAME = {"EXACT_NORMALIZED", "TOKEN_EQUIVALENT", "KNOWN_ALIAS",
-             "CORE_EQUIVALENT", "BRANCH_EQUIVALENT"}   # last two: tested relaxations only
+             "CORE_EQUIVALENT", "BRANCH_EQUIVALENT"}   # last two: candidate rule B only
 ADDRESS_AGREES = {"EXACT_NORMALIZED", "COMPONENT_AGREEMENT"}
+MISSING_UNIT = {"MISSING_INCOMING", "MISSING_STORED", "MISSING_BOTH"}
 
 
 def major_conflicts(ev):
@@ -80,7 +81,18 @@ class UnitNeeded:
         return False, None
 
 
-class Designators:
+class Safeguard:
+    """One check inside the accept rules. Each gets the policy; most need no setting."""
+    code = ""
+
+    def __init__(self, policy):
+        self.policy = policy
+
+    def failed(self, ev, unit_required):
+        raise NotImplementedError
+
+
+class Designators(Safeguard):
     """G7: a designator on one side only leaves the building unresolved, so
     no automatic match. Checked only when the address agrees."""
     code = "G7"
@@ -89,7 +101,7 @@ class Designators:
         return ev["address"] in ADDRESS_AGREES and ev["building"] == "UNKNOWN"
 
 
-class KnownDisagreement:
+class KnownDisagreement(Safeguard):
     """G4: a unit clash or a postcode clash blocks P0/P1."""
     code = "G4"
 
@@ -97,12 +109,15 @@ class KnownDisagreement:
         return ev["unit"] == "UNIT_CONFLICT" or ev["postcode"] == "POSTCODE_DIFFERENT"
 
 
-class UnitMustMatch:
+class UnitMustMatch(Safeguard):
     """G3: if a unit is required, the bundle must have UNIT_EXACT. A missing
-    or unparsed unit is UNIT_UNRESOLVED, not a clash."""
+    or unparsed unit is UNIT_UNRESOLVED, not a clash. Candidate rule C (off):
+    a missing unit does not fail; an unparsed one still does."""
     code = "G3"
 
     def failed(self, ev, unit_required):
+        if self.policy.missing_unit_accepted and ev["unit"] in MISSING_UNIT:
+            return False
         return unit_required and ev["unit"] not in ("UNIT_EXACT", "UNIT_CONFLICT")
 
 
@@ -112,7 +127,7 @@ ALL_SAFEGUARDS = (Designators, KnownDisagreement, UnitMustMatch)
 class Safeguards:
     def __init__(self, policy, checks=ALL_SAFEGUARDS):
         self.unit_needed = UnitNeeded(policy)
-        self.checks = [c() for c in checks]
+        self.checks = [c(policy) for c in checks]
 
     def evaluate(self, incoming, c, ctx, poi_id, view):
         """Returns (failed safeguard codes, sorted; unit_required)."""

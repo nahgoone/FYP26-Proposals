@@ -3,8 +3,8 @@ what goes into the shared ResolutionPlan.
 
 The full decision record holds no names, addresses or other provider values;
 it keeps rule IDs, reason codes, evidence words, boxes, record IDs and
-distances. The audit record is the same without distances in metres (whether
-they may be kept is to agree with storage; policy.audit_keeps_distances).
+distances in metres. The audit record keeps the same (Part A 11.4); the
+distances can be left out with policy.audit_keeps_distances.
 """
 
 import copy
@@ -65,11 +65,13 @@ def build_record(incoming, result, policy, drift_flags=None):
         return rec
 
     s = result["search"]
+    last = s["last_location_distance_m"]
     rec["search"] = {"completed": s["completed"], "skipped": sorted(s["skipped"]),
                      "skipped_reasons": s["skipped"], "counts": s["counts"],
                      "cut_off": s["any_cut_off"], "complete_enough": s["all_complete_enough"],
                      "cut_off_by_search": s["cut_off"],
-                     "last_location_distance_m": s["last_location_distance_m"]}
+                     # rounded in the record only, never in the comparison
+                     "last_location_distance_m": None if last is None else round(last, 2)}
     rec["candidate_poi_ids"] = sorted(result["candidates"])
     rec["candidate_reasons"] = result["candidates"]
 
@@ -87,8 +89,8 @@ def build_record(incoming, result, policy, drift_flags=None):
     if rule == "R5":
         winner = result["boxes"]["PASSES"][0]
         rec["selected_poi_id"] = winner
-        win = [b for b in result["entries"][winner]["bundles"] if b["p0_ok"]]
-        if any(b["same_provider_other_id"] for b in win):
+        # Any listing of the matched place counts, not only the one that passed.
+        if any(b["same_provider_other_id"] for b in result["entries"][winner]["bundles"]):
             flags.add("SAME_PROVIDER_DUPLICATE_LISTING")      # Part A 8.1
     rec["flags"] = sorted(flags)
     return rec
@@ -102,7 +104,7 @@ def audit_id(observation_ref):
 
 def audit_record(rec, assigned_poi_id, policy):
     """The decision record as kept permanently (Part A 11.4): no provider
-    values, and no distances in metres unless agreed."""
+    values; distances in metres, unless the policy leaves them out."""
     out = copy.deepcopy(rec)
     out["assigned_poi_id"] = assigned_poi_id
     if not policy.audit_keeps_distances:

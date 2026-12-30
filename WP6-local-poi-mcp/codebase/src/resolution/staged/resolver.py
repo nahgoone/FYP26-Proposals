@@ -180,7 +180,7 @@ class StagedResolver:
             for c in entries:
                 failed_safeguards, required = self.safeguards.evaluate(incoming, c, ctx, poi_id, view)
                 ok, label, failed = self.accept.evaluate(c["evidence"], conflicts, failed_safeguards,
-                                                         only_candidate=len(compared) == 1)
+                                                         required, only_candidate=len(compared) == 1)
                 c.update({"p0_ok": ok, "p0_failed": failed, "accept_rule_name": label,
                           "failed_safeguards": failed_safeguards, "unit_required": required,
                           "conflicts": major_conflicts(c["evidence"]),

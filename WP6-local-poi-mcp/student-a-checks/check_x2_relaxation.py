@@ -46,7 +46,7 @@ def obs(rid, name, address, point):
 
 
 def process(store, o, settings):
-    inc = clean_observation(o, "attraction", "b", settings, declared_country="SG")
+    inc = clean_observation(o, "attraction", "b", settings)
     result = decide(inc, store, settings)
     rec = build_record(inc, result, settings)
     commit = apply(store, inc, result, rec)

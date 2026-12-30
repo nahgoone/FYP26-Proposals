@@ -13,6 +13,7 @@ UNKNOWN unless another readable part clearly differs.
 """
 
 from collections import Counter
+from dataclasses import replace
 
 from src.resolution.staged.categories import compare_categories
 from src.resolution.staged.cleaning import haversine_m
@@ -26,10 +27,18 @@ ADDRESS_PARTS = ("house_number", "street", "designator", "locality")
 # Name (Part A 8.6; safeguard G8 in 9.2)
 # --------------------------------------------------------------------------
 
+def hotel_against_restaurant(inc, sto):
+    """The exception of candidate rule B (Part A 9.3): one name has the word
+    "restaurant" and the other does not, and at least one has "hotel"."""
+    a, b = set((inc["token_key"] or "").split()), set((sto["token_key"] or "").split())
+    return ("restaurant" in a) != ("restaurant" in b) and "hotel" in a | b
+
+
 def compare_name(inc, sto, settings=None):
     """Returns (state, flags, strict_block). strict_block is None unless the
     NAME_CONTAINMENT flag is set (both readings are recorded).
-    CORE_EQUIVALENT / BRANCH_EQUIVALENT only when their test switch is on."""
+    CORE_EQUIVALENT / BRANCH_EQUIVALENT (candidate rule B) only when their test
+    switch is on; BundleComparer applies the hotel and restaurant exception."""
     if inc["raw"] is None or sto["raw"] is None:
         return "MISSING", [], None
     if not inc["token_key"] or not sto["token_key"]:
@@ -133,7 +142,7 @@ def compare_postcode(inc_rec, sto_rec):
     if si == "MISSING" or ss == "MISSING":
         return "MISSING"
     if si != "PRESENT" or ss != "PRESENT" or inc_rec["country"] != sto_rec["country"]:
-        return "UNKNOWN"                      # country unknown, or unreadable
+        return "UNKNOWN"                      # a postcode that cannot be read
     return "POSTCODE_EXACT" if inc_rec["address"]["postcode"] == sto_rec["address"]["postcode"] \
         else "POSTCODE_DIFFERENT"
 
@@ -230,10 +239,18 @@ class BundleComparer:
 
     def __init__(self, policy):
         self.policy = policy
+        self.without_b_names = replace(policy, name_filler_words=False, name_branch_tag=False)
 
     def compare(self, incoming, bundle):
         return compare_bundle(incoming, bundle, self.policy)
 
     def compare_candidate(self, incoming, view, poi_id):
-        """One entry per current bundle of the candidate place."""
-        return [self.compare(incoming, b) for b in view.place_bundles(poi_id)]
+        """One entry per current bundle of the candidate place. If the hotel and
+        restaurant exception holds for one bundle, the whole place loses the two
+        name states of candidate rule B."""
+        bundles = view.place_bundles(poi_id)
+        policy = self.policy
+        if (policy.name_filler_words or policy.name_branch_tag) and any(
+                hotel_against_restaurant(incoming["name"], b["name"]) for b in bundles):
+            policy = self.without_b_names
+        return [compare_bundle(incoming, b, policy) for b in bundles]

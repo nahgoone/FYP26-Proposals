@@ -152,7 +152,7 @@
        "identity_policy": "identity-dev-04",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
-       "address_parser": "address-sg-dev-02",
+       "address_parser": "address-sg-dev-03",
        "phone_validator": "sg-phone-regex-1",
        "run": "default"
       }
@@ -225,7 +225,7 @@
        "leftover": [],
        "shape": "comma",
        "notes": [],
-       "parser_version": "address-sg-dev-02"
+       "parser_version": "address-sg-dev-03"
       },
       "point": [
        1.3,
@@ -543,7 +543,7 @@
        "identity_policy": "identity-dev-04",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
-       "address_parser": "address-sg-dev-02",
+       "address_parser": "address-sg-dev-03",
        "phone_validator": "sg-phone-regex-1",
        "run": "default"
       }
@@ -604,7 +604,7 @@
            "unit": "MISSING_BOTH",
            "postcode": "POSTCODE_EXACT",
            "spatial": "CLOSE",
-           "distance_m": null,
+           "distance_m": 11.12,
            "category": "MISSING",
            "phone": "MISSING",
            "website": "MISSING"
@@ -649,7 +649,7 @@
         "address": false,
         "postcode": false
        },
-       "last_location_distance_m": null
+       "last_location_distance_m": 11.12
       },
       "drift_flags": [],
       "versions": {
@@ -657,7 +657,7 @@
        "identity_policy": "identity-dev-04",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
-       "address_parser": "address-sg-dev-02",
+       "address_parser": "address-sg-dev-03",
        "phone_validator": "sg-phone-regex-1",
        "run": "default"
       }
@@ -721,7 +721,7 @@
            "unit": "MISSING_STORED",
            "postcode": "POSTCODE_EXACT",
            "spatial": "CLOSE",
-           "distance_m": null,
+           "distance_m": 11.12,
            "category": "MISSING",
            "phone": "MISSING",
            "website": "MISSING"
@@ -745,7 +745,7 @@
            "unit": "MISSING_STORED",
            "postcode": "POSTCODE_EXACT",
            "spatial": "CLOSE",
-           "distance_m": null,
+           "distance_m": 15.72,
            "category": "MISSING",
            "phone": "MISSING",
            "website": "MISSING"
@@ -792,7 +792,7 @@
         "address": false,
         "postcode": false
        },
-       "last_location_distance_m": null
+       "last_location_distance_m": 11.12
       },
       "drift_flags": [],
       "versions": {
@@ -800,7 +800,7 @@
        "identity_policy": "identity-dev-04",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
-       "address_parser": "address-sg-dev-02",
+       "address_parser": "address-sg-dev-03",
        "phone_validator": "sg-phone-regex-1",
        "run": "default"
       }
@@ -873,7 +873,7 @@
        "leftover": [],
        "shape": "comma",
        "notes": [],
-       "parser_version": "address-sg-dev-02"
+       "parser_version": "address-sg-dev-03"
       },
       "point": [
        1.3,
@@ -987,7 +987,7 @@
        "leftover": [],
        "shape": "comma",
        "notes": [],
-       "parser_version": "address-sg-dev-02"
+       "parser_version": "address-sg-dev-03"
       },
       "point": [
        1.3001,
@@ -1100,7 +1100,7 @@
        "leftover": [],
        "shape": "comma",
        "notes": [],
-       "parser_version": "address-sg-dev-02"
+       "parser_version": "address-sg-dev-03"
       },
       "point": [
        1.3,

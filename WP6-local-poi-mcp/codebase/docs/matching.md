@@ -40,7 +40,7 @@ view.
 | File | Main classes / functions | Part A |
 | --- | --- | --- |
 | `policy.py` | `MatchPolicy` (every switch and the version label), distance settings | 9.3, 9.5 |
-| `cleaning.py`, `categories.py` | cleaning functions, category comparison | 7 |
+| `cleaning.py`, `categories.py` | cleaning functions (`parse_address` runs one small `_take_` or `_read_` function per address part), category comparison | 7 |
 | `records.py` | `RecordCleaner`: a batch record becomes a clean record | 6, 7 |
 | `known_listing.py` | `KnownListingCheck` (R0, R1, R2), `FallbackKey` (the R2 key) | 8.1 |
 | `lookups.py` | `CandidateLookups` (the read-only lookups storage must offer), `BundleIndex` (an in-memory version) | 8.2 |
@@ -74,11 +74,13 @@ take its class out of the list its group runs. For example,
 | P0, P1, G1 to G8, X1 to X3, boxes, R0 to R9 | on | Part A as written |
 | X2 relaxation: a different name at the same address rules a candidate out | on | adopted by the supervisor |
 | R2 backup key for a record with no listing ID | on, but inactive | The shared format requires a listing ID today, so no record reaches R2. |
-| P2: accept with only one kind of location evidence | off | Part A 9.3 |
+| P2: accept with only one kind of location evidence (candidate rule A) | off | Part A 9.3 |
 | Name-and-phone accept rule; larger distances for large places | off | Part A 9.3 |
 | Possible-duplicate rule | off | draft in Part A 9.4 |
-| Three name and street relaxations | off | tested only |
-| Country | taken from the batch (`extensions.country`, written by the producer) | supervisor's decision: a producer setting |
+| Candidate rule B: `name_filler_words`, `name_branch_tag`, `street_word_swaps` | off | Part A 9.3, tested only. A branch label alone never joins, and a hotel never joins a restaurant. |
+| Candidate rule C: `missing_unit_accepted` | off | Part A 9.3, tested only. It works inside P0 and P1 only; a different or unreadable unit still blocks. |
+| Country | always Singapore (`country = "SG"`), whatever the batch says | Part A 7.2: WP6 is Singapore only |
+| Distances in the audit record | on | Part A 11.4 |
 | Distances | 1000 m search, 100 m accept, 2000 m conflict | test values from Part B, B.2 |
 
 `MatchPolicy.as_written()` gives Part A exactly as written (X2 relaxation and
@@ -99,8 +101,8 @@ R2 off). The checks use it.
 - `new_pois`: new places. An `ambiguous` record gets its own place with status
   `unresolved`.
 - `audits`: one audit record per decision, with the rule, reason, evidence words,
-  boxes and versions. It holds no names, addresses, ratings or distances, because
-  audit records are kept permanently.
+  boxes, versions and distances in metres. It holds no names, addresses, map
+  points or ratings, because audit records are kept permanently.
 - `match_index`: one entry per record: the cleaned keys and cleaned copy of its
   listing's newest version. Storage keeps these to answer the lookups, and
   deletes each one with its record.

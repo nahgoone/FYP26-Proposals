@@ -2,7 +2,8 @@
 Each case builds the starting store exactly as Part B says (seeded directly,
 so earlier decisions cannot change it), runs the incoming record(s) through
 decide -> decision record -> store update, and compares with Part B's expected
-answer. Singapore context is declared in each fixture (Part B, B.7).
+answer. The tests of the newer parts are in check_address_reader.py (TC35,
+TC36, BT01) and check_candidate_rules.py (BT32 to BT38).
 Invented records only; no network; nothing written.
 Run from the repository root: python student-a-checks/check_part_b.py
 """
@@ -34,11 +35,11 @@ def obs(provider, rid, name, address=None, point=None, phone=None, url=None, cat
 
 def seed(s, o, domain="restaurant", status="normal"):
     """Put a place into the starting store exactly as the fixture says."""
-    p = s.new_place(clean_observation(o, domain, "seed", MAIN, "SG"), "SEED", status=status)
+    p = s.new_place(clean_observation(o, domain, "seed", MAIN), "SEED", status=status)
     return p
 
 def go(s, o, settings=MAIN, domain="restaurant", batch="b"):
-    inc = clean_observation(o, domain, batch, settings, "SG")
+    inc = clean_observation(o, domain, batch, settings)
     res = decide(inc, s, settings)
     rec = build_record(inc, res, settings)
     com = apply(s, inc, res, rec)
@@ -281,13 +282,12 @@ record("TC31", "category UNDETERMINED; R5 MATCH (cross-domain group)",
        f"{r['rule_id']}; category {box(r,p)['bundles'][0]['evidence']['category']}",
        r["rule_id"] == "R5" and box(r, p)["bundles"][0]["evidence"]["category"] == "UNDETERMINED")
 
-# ---- TC32 (T4 side test): as written (Google 'Zoo') and with OSM labels ----------------------------------------
-for label, stored_provider, words in (("as written: stored Google 'Zoo'", G, ["Zoo"]), ("OSM labels", O, ["tourism=zoo"])):
-    for settings, want in ((MAIN, "R8"), (T4, "R5")):
-        s = PilotStore(); p = seed(s, obs(stored_provider, "Z", "Example Zoo", "80 Zoo Road", G0, cats=words), "attraction")
-        r, _, _ = go(s, obs(O, "way/32", "Example Zoo", "80 Zoo Road", Gz, cats=["tourism=zoo"]), settings, "attraction")
-        record(f"TC32a {('T3' if settings is MAIN else 'T4')} ({label})", f"{want}", r["rule_id"], r["rule_id"] == want,
-               "Part A 7.3 has no Google 'Zoo' row, so the stored label is UNMAPPED and T4 cannot apply" if (stored_provider == G and settings is T4) else "")
+# ---- TC32 (T4 side test): both records from OSM, as the guide has it since version 1.0.3 -----------------------
+for settings, want, flags in ((MAIN, "R8", []), (T4, "R5", ["SAME_PROVIDER_DUPLICATE_LISTING"])):
+    s = PilotStore(); p = seed(s, obs(O, "node/80", "Example Zoo", "80 Zoo Road", G0, cats=["tourism=zoo"]), "attraction")
+    r, _, _ = go(s, obs(O, "way/81", "Example Zoo", "80 Zoo Road", Gz, cats=["tourism=zoo"]), settings, "attraction")
+    record(f"TC32a {('T3' if settings is MAIN else 'T4')}", f"{want} {flags}", f"{r['rule_id']} {r['flags']}",
+           r["rule_id"] == want and r["flags"] == flags)
 s = PilotStore(); p = seed(s, obs(O, "Z", "Example Zoo", "80 Zoo Road", G0, cats=["tourism=zoo"]), "attraction")
 r, _, _ = go(s, obs(O, "way/32b", "Example Zoo", "80 Zoo Road", Gz, cats=["tourism=yes"]), T4, "attraction")
 record("TC32b T4 (incoming UNMAPPED)", "R8", r["rule_id"], r["rule_id"] == "R8")
@@ -364,17 +364,17 @@ r, _, _ = go(s, obs(O, "n/cat", "Example Cafe", "1 Example Road", G1, cats=[]))
 record("B.9 missing category", "no clash; R5", r["rule_id"], r["rule_id"] == "R5")
 # Mixed bundles: one source has the name but no address; another has the address under another name.
 s = PilotStore(); p = seed(s, obs(G, "C1", "Example Cafe", None, G0))
-s.attach(clean_observation(obs(O, "n/C2", "Other Name", "1 Example Road", G0), "restaurant", "seed", MAIN, "SG"), p)
+s.attach(clean_observation(obs(O, "n/C2", "Other Name", "1 Example Road", G0), "restaurant", "seed", MAIN), p)
 r, _, _ = go(s, obs(G, "C3", "Example Cafe", "1 Example Road", G1))
 record("B.9 mixed bundles", "never MATCH from fields of different bundles", r["rule_id"], r["outcome"] != "MATCH")
 # Historical version: the old address must not be used once a newer version replaced it.
 s = PilotStore(); p = seed(s, obs(G, "C1", "Example Cafe", "1 Example Road", G0))
-s.reuse(clean_observation(obs(G, "C1", "Example Cafe", "9 Other Road", Gmid), "restaurant", "seed", MAIN, "SG"), (G, "C1"))
+s.reuse(clean_observation(obs(G, "C1", "Example Cafe", "9 Other Road", Gmid), "restaurant", "seed", MAIN), (G, "C1"))
 r, _, _ = go(s, obs(O, "n/old", "Example Cafe", "1 Example Road", G1))
 record("B.9 historical version", "old version is history: no MATCH on the old address", r["rule_id"], r["outcome"] != "MATCH")
 # R0, same batch id with changed content, invalid input, local.* input, failure before commit.
 s = PilotStore(); p = seed(s, obs(G, "K", "Example Cafe", "1 Example Road", G0)); s.claims[(G, "K")].add("pilot_poi_9999")
-res = decide(clean_observation(obs(G, "K", "Example Cafe", "1 Example Road", G0), "restaurant", "b", MAIN, "SG"), s, MAIN)
+res = decide(clean_observation(obs(G, "K", "Example Cafe", "1 Example Road", G0), "restaurant", "b", MAIN), s, MAIN)
 record("B.9 duplicate native ID (R0)", "R0 failure", res["rule"], res["rule"] == "R0")
 seen = {}; b1 = {"batch_id": "same", "query_context": {"domain": "hotel"}, "observations": [obs(G, "x1", "Example Hotel", "1 A Road", G0)]}
 input_checks(b1, seen); b2 = copy.deepcopy(b1); b2["observations"][0]["name"] = "Changed"
@@ -424,4 +424,5 @@ for r in results:
     print(f"{r['result']:4s} {r['case']:{w}s} | expected: {r['expected']} | actual: {r['actual']}" + (f" | note: {r['note']}" if r["note"] else ""))
 passed = sum(r["result"] == "PASS" for r in results)
 print(f"\n{passed} of {len(results)} pass")
+sys.exit(0 if passed == len(results) else 1)
 

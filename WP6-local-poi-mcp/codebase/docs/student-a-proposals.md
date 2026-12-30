@@ -83,9 +83,10 @@ because Part A 11.2 and the design plan link the decision to the place.
   version, the full decision (evidence words per candidate, boxes, failed
   safeguards, searches), time, and empty `reviewer_action`, `reviewed_at`,
   `undone_by_audit_id` columns for a later review and undo step.
-- It holds **no names, addresses, ratings or distances**: audit records are kept
+- It holds **no names, addresses, map points or ratings**: audit records are kept
   permanently, while those values expire. It has no foreign keys, so cleanup
-  never has to delete it. Distances stay out until agreed (open question 4).
+  never has to delete it. It does keep distances in metres (for example 11.12),
+  as agreed; a setting can leave them out (`audit_keeps_distances`).
 - `observation_decisions.merge_audit_id` now refers to it (foreign key).
 - `models/resolution.py`: `MergeAuditRecord`; `ResolutionPlan.audits` (optional).
 - `ingestion/service.py`, `_validate_plan`: each `merge_audit_id` must name
@@ -168,7 +169,7 @@ delivered package.
    `ambiguous`; `normal` / `unresolved`.
 2. Matches across domains: minimum change, or places with several domains?
 3. Should local search show unresolved places?
-4. May audit records keep distances (for example "52 m apart")?
+4. (Settled: yes.) May audit records keep distances (for example "52 m apart")?
 5. Change 2: this way, or the alternative above?
 
 ## Removing a change

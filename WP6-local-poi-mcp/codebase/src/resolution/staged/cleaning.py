@@ -111,23 +111,34 @@ NAME_FILLER_PHRASES = (("by", "ihg"), ("by", "shangri", "la"))
 # Test switch name_branch_tag: a branch tag starts at "(", "@" or " - ".
 BRANCH_TAG = re.compile(r"\(|@|\s[-\u2013\u2014]\s")
 
-# A unit written floor-unit: optional letters + floor number, dash, unit number
-# with an optional letter. Examples: 02-15, 2-15, B1-05, B4-62, 01-205.
-UNIT_BODY = re.compile(r"(?P<floor>[A-Za-z]{0,2}\d{1,3})-(?P<num>\d{1,4})(?P<suffix>[A-Za-z]?)")
+# One unit (Part A 7.2): a floor, a dash and a unit number. The floor is up to
+# two letters, then 1 to 3 digits (02, B1, LG1). The unit number is up to two
+# letters, then 1 to 4 digits, then at most one letter (15, 15A, K13).
+ONE_UNIT = re.compile(r"(?P<floor>[a-z]{0,2}\d{1,3})\s*-\s*"
+                      r"(?P<letters>[a-z]{0,2})(?P<number>\d{1,4})(?P<suffix>[a-z]?)", re.IGNORECASE)
+_UNIT = r"[a-z]{0,2}\d{1,3}\s*-\s*[a-z]{0,2}\d{1,4}[a-z]?"
+_NUMBER = r"\d{1,5}[a-z]?"                # never six digits: that is a postcode
+_MARK = r"(?:#+|\bunits?\b\s*#*)\s*"    # "#" or the word "unit" or "units"
+# What makes it several units: another number, unit or single letter after "/",
+# "&", "-", "and" or "to"; or a number or unit after a comma with no space.
+# "*+" reads the list in one pass and never tries it again in another way, so
+# a very long odd text cannot make the reader slow.
+_MORE = (rf"(?:\s*[/&\-]\s*(?:{_MARK})?(?:{_UNIT}|{_NUMBER}|[a-z])(?!\w)"
+         rf"|\s*(?:and|to)\s*(?:{_MARK})?(?:{_UNIT}|{_NUMBER})(?!\w)"
+         r"|\s+(?:and|to)\s+[a-z](?!\w)")
+_MARKED_LIST = rf"{_UNIT}{_MORE}|,(?:{_UNIT}|{_NUMBER})(?!\w))*+(?!\w|[/\-]\w)"
+_PIECE_LIST = rf"{_UNIT}{_MORE}|,(?:{_UNIT}|{_NUMBER})(?=\s*(?:[,/&\-]|$)))*+"
+# A marked unit, anywhere in the address; "other" is the word after a mark that
+# is not a unit ("#24", "Unit 17").
+MARKED_UNIT = re.compile(rf"{_MARK}(?:(?P<units>{_MARKED_LIST})|(?P<other>[^\s,]+))?", re.IGNORECASE)
+# With no mark: a later comma piece that is only a unit, or only a list of units.
+UNMARKED_UNIT = re.compile(rf",\s*(?P<units>{_PIECE_LIST})\s*(?=,|$)", re.IGNORECASE)
 
-# A unit marked by "#" or the word "unit"/"units", wherever it is.
-# The body may carry extra pieces with no spaces ("/02", ",03,04"); those make
-# it a range or several units, which is UNPARSED (Part A 7.2).
-MARKED_UNIT = re.compile(
-    r"(?:#|\bunits?\b\s*#?)\s*(?P<body>[A-Za-z0-9][A-Za-z0-9\-/]*(?:,\d+[A-Za-z]?)*)",
-    re.IGNORECASE,
-)
-
-# An unmarked unit that forms a whole comma piece on its own, e.g.
-# "370 Example Rd, B1-20/21, Singapore 100370".   INTERPRETATION:
-# Part A says to take the unit out "wherever" it is but its examples all carry
-# "#" or "Unit"; a later piece that is only a floor-unit is read as a unit.
-UNMARKED_UNIT_PIECE = re.compile(r"[A-Za-z]{0,2}\d{1,3}-\d{1,4}[A-Za-z]?(?:[/,][A-Za-z0-9\-]+)*")
+# A house number is digits with at most one letter. Several of them joined by
+# "-", "/", "&", "and" or "to" are UNPARSED (Part A 7.2).
+ONE_HOUSE = re.compile(r"\d+[a-z]?", re.IGNORECASE)
+SEVERAL_HOUSES = re.compile(r"\d+[a-z]?(?:\s*(?:[-/&]|and|to)\s*\d+[a-z]?)+(?!\w)", re.IGNORECASE)
+HDB_PREFIX = re.compile(r"(?:blk|block)\.?\s+(?=\d)", re.IGNORECASE)     # "Blk 51", "Block 51"
 
 POSTCODE = re.compile(r"(?<!\d)(\d{6})(?!\d)")
 
@@ -149,21 +160,17 @@ def clean_part(text, extra_swaps=False):
     return " ".join(words) or None
 
 
-def _pad_unit(match):
-    """Pad floor and unit number to at least two digits; keep letters.
-    "#2-15" -> 02-15, "#B1-05" -> B1-05 (Part A 7.2)."""
-    floor = match.group("floor")
-    floor = floor.zfill(2) if floor.isdigit() else floor.upper()
-    num = match.group("num").zfill(2)
-    return f"{floor}-{num}{match.group('suffix').upper()}"
-
-
-def _read_unit_body(body):
-    """One unit -> ("02-15", "PRESENT"); a range or several -> (None, "UNPARSED")."""
-    m = UNIT_BODY.fullmatch(body)
-    if m:
-        return _pad_unit(m), "PRESENT"
-    return None, "UNPARSED"
+def _read_unit(text):
+    """One unit -> ("02-15", "PRESENT"); several units -> (None, "UNPARSED").
+    Letters become capitals. A one-digit floor or unit number with no letter in
+    front of it gets a zero: "#2-15" -> 02-15, "#B1-05" -> B1-05."""
+    m = ONE_UNIT.fullmatch(text)
+    if not m:
+        return None, "UNPARSED"
+    floor, letters, number = m["floor"], m["letters"], m["number"]
+    floor = floor.zfill(2) if floor.isdigit() else floor
+    number = letters + number if letters else number.zfill(2)
+    return f"{floor}-{number}{m['suffix']}".upper(), "PRESENT"
 
 
 def _empty_address(raw, country, status="MISSING"):
@@ -179,141 +186,147 @@ def _empty_address(raw, country, status="MISSING"):
     }
 
 
-def parse_address(raw, country=None, extra_swaps=False):
-    """Read the parts of one address string. `country` is "SG" or None.
+# Each _take_ function reads one kind of part into `out` and returns the text
+# that is left without it.
 
-    Returns a dict with every part, its status (PRESENT, MISSING, UNPARSED or
-    UNKNOWN), the cleaned address (house number + street + designator), the
-    shape (comma / no_comma) and notes.
-    """
-    if raw is None or not raw.strip():
-        return _empty_address(raw, country)
+def _take_marked_unit(text, out):
+    """Units marked by "#" or "unit", wherever they are."""
+    marks = list(MARKED_UNIT.finditer(text))
+    if not marks:
+        return text
+    out["unit_mentioned"] = True
+    read = [m for m in marks if m["units"] or m["other"]]
+    out["status"]["unit"] = "UNPARSED"
+    if not read:
+        out["notes"].append("UNIT_MARKER_UNREADABLE")        # a mark with nothing after it
+    elif len(read) > 1:
+        out["notes"].append("SEVERAL_UNITS")
+    else:
+        out["unit"], out["status"]["unit"] = _read_unit(read[0]["units"] or "")
+        if out["status"]["unit"] == "UNPARSED":
+            out["notes"].append("UNIT_RANGE_OR_LIST")
+    return MARKED_UNIT.sub(" ", text)
 
-    out = _empty_address(raw, country)
-    status = out["status"]
-    notes = out["notes"]
-    text = unicodedata.normalize("NFC", raw)
 
-    # ---- Step (1a): take out units marked by "#" or "unit", wherever they are.
-    marked = list(MARKED_UNIT.finditer(text))
-    if marked:
-        out["unit_mentioned"] = True
-        if len(marked) > 1:
-            status["unit"] = "UNPARSED"          # several units
-            notes.append("SEVERAL_UNITS")
-        else:
-            out["unit"], status["unit"] = _read_unit_body(marked[0].group("body"))
-            if status["unit"] == "UNPARSED":
-                notes.append("UNIT_RANGE_OR_LIST")
-        text = MARKED_UNIT.sub(" ", text)
-    elif re.search(r"#|\bunits?\b", text, re.IGNORECASE):
-        # A unit marker with nothing readable after it: keep unit_mentioned.
-        out["unit_mentioned"] = True
-        status["unit"] = "UNPARSED"
-        notes.append("UNIT_MARKER_UNREADABLE")
-        text = re.sub(r"#|\bunits?\b", " ", text, flags=re.IGNORECASE)
-
-    # ---- Step (1b): take out the postcode (six digits), wherever it is,
-    # but never the first word (that is the house number position).
-    # INTERPRETATION: the six-digit text is always taken out of the
-    # address before splitting, but its VALUE is read only when the country
-    # is known (Part A 7.2: "read a six-digit Singapore postcode only when
-    # Singapore context is known"). Otherwise the postcode status is UNKNOWN.
-    first_word_end = len(text.split(None, 1)[0]) if text.split() else 0
+def _take_postcode(text, out):
+    """Six digits, but never the first word (the place of the house number).
+    The digits are always taken out of the address text."""
+    first_word_end = len(text) - len(text.lstrip()) + len(text.split(None, 1)[0]) if text.split() else 0
     codes = [m for m in POSTCODE.finditer(text) if m.start() >= first_word_end]
-    if codes:
-        if country == "SG" and len(codes) == 1:
-            out["postcode"], status["postcode"] = codes[0].group(1), "PRESENT"
-        elif country == "SG":
-            status["postcode"] = "UNPARSED"
-            notes.append("SEVERAL_POSTCODES")
+    if len(codes) == 1:
+        out["postcode"], out["status"]["postcode"] = codes[0].group(1), "PRESENT"
+    elif codes:
+        out["status"]["postcode"] = "UNPARSED"
+        out["notes"].append("SEVERAL_POSTCODES")
+    for m in reversed(codes):
+        text = text[:m.start()] + " " + text[m.end():]
+    return text
+
+
+def _take_unmarked_unit(text, out):
+    """With no marked unit: a later comma piece that is only a unit, or only a
+    list of units. A unit inside the first piece is not noticed (Part A 15)."""
+    m = UNMARKED_UNIT.search(text)
+    if out["unit_mentioned"] or not m or not text[:m.start()].strip(" ,"):
+        return text
+    out["unit_mentioned"] = True
+    out["unit"], out["status"]["unit"] = _read_unit(m["units"])
+    out["notes"].append("UNMARKED_UNIT_PIECE")
+    return text[:m.start()] + text[m.end():]
+
+
+def _take_end_words(piece, localities, designators):
+    """A locality word at the end of the first piece, then a building word such
+    as "Tower B", unless nothing would be left."""
+    words = piece.split()
+    if words and clean_part(words[-1]) in LOCALITY_LIST:
+        localities.append(clean_part(words.pop()))
+    tail = clean_part(" ".join(words[-2:]))
+    if len(words) > 2 and tail and DESIGNATOR.fullmatch(tail):
+        designators.append(tail)
+        words = words[:-2]
+    return " ".join(words)
+
+
+def _read_later_pieces(pieces, out, localities, designators):
+    """A later piece is a locality, a building word, or leftover text, which is
+    kept but not compared."""
+    for piece in pieces:
+        cleaned = clean_part(piece)
+        if cleaned in LOCALITY_LIST:
+            localities.append(cleaned)
+        elif cleaned and DESIGNATOR.fullmatch(cleaned):
+            designators.append(cleaned)
         else:
-            status["postcode"] = "UNKNOWN"       # country unknown: not read
-        for m in reversed(codes):
-            text = text[:m.start()] + " " + text[m.end():]
+            out["leftover"].append(piece)
+            if piece[:1].isdigit():
+                out["notes"].append("LEFTOVER_STARTS_WITH_NUMBER")       # e.g. "401 & 403"
 
-    # ---- Step (2)/(3): split at commas, or read the no-comma shape.
-    pieces = [p.strip() for p in text.split(",")]
-    pieces = [p for p in pieces if p]
-    if not pieces:
-        out["shape"] = "empty"
-        return out
 
-    first = pieces[0]
-    if len(pieces) > 1:
-        out["shape"] = "comma"
-        for piece in pieces[1:]:
-            cleaned = clean_part(piece)
-            if cleaned in LOCALITY_LIST:
-                if out["locality"] is None:
-                    out["locality"] = cleaned
-                elif out["locality"] != cleaned:
-                    notes.append("SEVERAL_LOCALITIES")
-            elif cleaned and DESIGNATOR.fullmatch(cleaned):
-                if out["designator"] is None:
-                    out["designator"] = cleaned
-                elif out["designator"] != cleaned:
-                    status["designator"] = "UNPARSED"
-                    notes.append("SEVERAL_DESIGNATORS")
-            elif status["unit"] == "MISSING" and UNMARKED_UNIT_PIECE.fullmatch(piece):
-                out["unit_mentioned"] = True
-                out["unit"], status["unit"] = _read_unit_body(piece)
-                notes.append("UNMARKED_UNIT_PIECE")       # a reading of Part A
-            else:
-                out["leftover"].append(piece)
-                if piece[:1].isdigit():
-                    notes.append("LEFTOVER_STARTS_WITH_NUMBER")   # e.g. "401 & 403"
+def _keep_one(part, found, out):
+    """One value is PRESENT; two different ones make the part UNPARSED."""
+    if len(set(found)) == 1:
+        out[part], out["status"][part] = found[0], "PRESENT"
+    elif found:
+        out["status"][part] = "UNPARSED"
+        out["notes"].append(f"SEVERAL_{part.upper()}S")
+
+
+def _read_house_and_street(piece, out, extra_swaps):
+    """The house number is the first word if it starts with a digit, or the word
+    after "Blk" or "Block". The street is everything after it."""
+    prefix = HDB_PREFIX.match(piece)
+    if prefix:
+        piece = piece[prefix.end():]
+        out["notes"].append("HDB_BLOCK_PREFIX")
+    several = SEVERAL_HOUSES.match(piece)
+    if several:
+        house, street = None, piece[several.end():]          # the street starts after the last number
+    elif piece[:1].isdigit():
+        house, _, street = piece.partition(" ")
     else:
-        out["shape"] = "no_comma"
-        words = first.split()
-        if words and clean_part(words[-1]) in LOCALITY_LIST:
-            out["locality"] = clean_part(words[-1])
-            words = words[:-1]
-        if len(words) > 2:
-            tail = clean_part(" ".join(words[-2:]))
-            if tail and DESIGNATOR.fullmatch(tail):
-                out["designator"] = tail
-                words = words[:-2]
-        first = " ".join(words)
-
-    # ---- Step (4): the house number is the first word of the first piece
-    # if it starts with a digit. "Blk/Block 123" at the start is the house
-    # number in HDB addresses (Part A 7.2).
-    words = first.split()
-    rest = words
-    if len(words) >= 2 and words[0].lower().rstrip(".") in {"blk", "block"} and words[1][:1].isdigit():
-        # INTERPRETATION: the house number is the number after Blk/Block.
-        house_word, rest = words[1], words[2:]
-        notes.append("HDB_BLOCK_PREFIX")
-    elif words and words[0][:1].isdigit():
-        house_word, rest = words[0], words[1:]
-    else:
-        house_word = None
-        if words:
-            notes.append("NO_HOUSE_NUMBER")
-
-    if house_word is not None:
-        several = len(rest) >= 2 and rest[0] in {"&", "and"} and rest[1][:1].isdigit()
-        if re.fullmatch(r"\d+[A-Za-z]?", house_word) and not several:
-            out["house_number"] = house_word.lower()
-            status["house_number"] = "PRESENT"
-        else:
-            status["house_number"] = "UNPARSED"      # "10-12", several numbers
-            notes.append("HOUSE_NUMBER_UNPARSED")
-
-    # ---- Step (5): clean each part.
-    street = clean_part(" ".join(rest), extra_swaps)   # extra swaps: street only
+        house, street = "", piece
+        if piece:
+            out["notes"].append("NO_HOUSE_NUMBER")
+    if house and ONE_HOUSE.fullmatch(house):
+        out["house_number"], out["status"]["house_number"] = house.lower(), "PRESENT"
+    elif house != "":
+        out["status"]["house_number"] = "UNPARSED"           # "10-12", "3 - 5", "12AB"
+        out["notes"].append("HOUSE_NUMBER_UNPARSED")
+    street = clean_part(street, extra_swaps)                 # extra swaps: street only
     if street:
-        out["street"], status["street"] = street, "PRESENT"
-    if out["designator"] and status["designator"] == "MISSING":
-        status["designator"] = "PRESENT"
-    if out["locality"]:
-        status["locality"] = "PRESENT"
+        out["street"], out["status"]["street"] = street, "PRESENT"
 
-    if status["house_number"] == "PRESENT" and status["street"] == "PRESENT":
+
+def parse_address(raw, country="SG", extra_swaps=False):
+    """Read the parts of one address string, in the order of Part A 7.2.
+
+    Returns a dict with every part, its status (PRESENT, MISSING or UNPARSED),
+    the cleaned address (house number + street + designator), the shape (comma /
+    no_comma) and notes. The country is always Singapore (Part A 7.2).
+    """
+    out = _empty_address(raw, country)
+    if raw is None or not raw.strip():
+        return out
+    text = _collapse(unicodedata.normalize("NFC", raw))
+    text = _take_marked_unit(text, out)
+    text = _take_postcode(text, out)
+    text = _take_unmarked_unit(text, out)
+
+    pieces = [p.strip() for p in text.split(",") if p.strip()]
+    if not pieces:
+        return out
+    out["shape"] = "comma" if len(pieces) > 1 else "no_comma"
+    localities, designators = [], []
+    first = _take_end_words(pieces[0], localities, designators)
+    _read_later_pieces(pieces[1:], out, localities, designators)
+    _keep_one("locality", localities, out)
+    _keep_one("designator", designators, out)
+    _read_house_and_street(first, out, extra_swaps)
+
+    if out["status"]["house_number"] == "PRESENT" and out["status"]["street"] == "PRESENT":
         out["cleaned_address"] = " ".join(
-            p for p in (out["house_number"], out["street"], out["designator"]) if p
-        )
+            p for p in (out["house_number"], out["street"], out["designator"]) if p)
     return out
 
 
@@ -355,19 +368,15 @@ SG_NUMBER = re.compile(r"(?:\+65|0065)?([3689]\d{7})")
 SG_TOLL_FREE = re.compile(r"(?:\+65)?(1800\d{7}|800\d{7})")
 
 
-def clean_phone(raw, country=None):
-    """Convert to E.164 only when the country is known and the pinned
-    validator accepts it. A number written with +65 carries its own country.
-    Without a country code and without a known country: UNKNOWN."""
+def clean_phone(raw):
+    """Convert to E.164 when the pinned validator accepts it. A number with no
+    country code is read as a Singapore number (Part A 7.2)."""
     out = {"raw": raw, "key": None, "extension": None, "status": "MISSING",
            "version": VERSIONS["phone_validator"]}
     if raw is None or not str(raw).strip():
         return out
     text = PHONE_SEPARATORS.sub("", str(raw).strip())
     has_code = text.startswith("+") or text.startswith("00")
-    if not has_code and country != "SG":
-        out["status"] = "UNKNOWN"            # never match across unknown countries
-        return out
     if has_code and not (text.startswith("+65") or text.startswith("0065")):
         out["status"] = "UNKNOWN"            # another country: not validated here
         return out
@@ -412,25 +421,6 @@ def clean_url(raw):
     out["kind"] = "provider_reference" if is_listing else "business"
     out["status"] = "PRESENT"
     return out
-
-
-# --------------------------------------------------------------------------
-# Country (Part A 7.2 "Where the country comes from")
-# --------------------------------------------------------------------------
-
-def country_of(raw_address, raw_phone, settings, declared=None):
-    """`declared` is the country the producer wrote into the batch, or a test
-    fixture's declared country (Part B), when the policy uses it. Otherwise
-    country_source "unknown" keeps it unknown, and "record" takes it only from
-    the record itself: "Singapore" read as the locality, or a +65 phone."""
-    if declared is not None:
-        return declared
-    if settings.country_source == "record":
-        if parse_address(raw_address, None)["locality"] == "singapore":
-            return "SG"
-        if raw_phone and str(raw_phone).strip().startswith("+65"):
-            return "SG"
-    return None
 
 
 # --------------------------------------------------------------------------
