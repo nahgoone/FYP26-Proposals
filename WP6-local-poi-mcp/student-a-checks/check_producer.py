@@ -2,19 +2,28 @@
 
 Builds two invented capture folders in a temporary folder (deleted at the end),
 runs the producer, and checks the mapping rules: listing IDs per provider,
-skipped items, empty points, never-stored fields, failed searches, the country
-setting, and that every batch passes the shared batch model.
+skipped items, empty and impossible points (BT03), wrong ratings and review
+counts (BT20), field_presence (BT15), the batch IDs (BT17), never-stored fields,
+failed searches, the country setting, and that every batch passes the shared
+batch model.
 No network. Run from the repository root: python student-a-checks/check_producer.py
 """
+import copy
 import json
+import re
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 import harness  # noqa: F401  (puts codebase/ on the import path)
+from src.db.connection import db_connection, initialize_database
+from src.ingestion import ingest_batch
 from src.models.contracts import POIObservationBatchV1
 from src.producer import ProducerError, ProducerSettings, build_batch, build_batches, write_batches
 from src.producer.builder import safe_name
+from src.producer.mappers import MAPPERS
+from src.resolution.staged import StagedResolver
 
 ok = fail = 0
 
@@ -29,6 +38,7 @@ def check(label, got, want):
 
 
 T = "2026-12-18T01:00:00Z"
+NOW = datetime(2026, 12, 20, tzinfo=timezone.utc)
 GOOGLE = [
     {"place_id": "g-place-1", "title": "Example Noodle House", "address": "1 Example Street, Singapore 100001",
      "gps_coordinates": {"latitude": 1.3, "longitude": 103.8}, "type": "Noodle shop", "phone": "+65 6000 0001",
@@ -51,9 +61,9 @@ OSM = [
 ]
 
 
-def capture(rnd, label, domain, tool, output=None, error=None, location="Example Town"):
+def capture(rnd, label, domain, tool, output=None, error=None, location="Example Town", at=T):
     return {"round": rnd, "label": label, "domain": domain, "tool": tool, "input": {"location": location},
-            "success": error is None, "output": output, "error": error, "captured_at_end": T,
+            "success": error is None, "output": output, "error": error, "captured_at_end": at,
             "source_commit": "0000000"}
 
 
@@ -81,11 +91,16 @@ with tempfile.TemporaryDirectory() as tmp:
         capture(1, "gmap_hotels_example-town", "hotel", "gmap.hotel.search", error="HTTP 502 Bad Gateway"),
     ])
     batches, report = build_batches(root)
-    by_id = {b["batch_id"]: b for b in batches}
-    check("one batch per request", sorted(by_id), ["wp6pilot-r1-hotel-hotels_example-town",
-                                                   "wp6pilot-r1-restaurant-noodles_example-town"])
-    food = by_id["wp6pilot-r1-restaurant-noodles_example-town"]
-    hotel = by_id["wp6pilot-r1-hotel-hotels_example-town"]
+    by_domain = {b["query_context"]["domain"]: b for b in batches}
+    check("one batch per request", (len(batches), sorted(by_domain)), (2, ["hotel", "restaurant"]))
+    food, hotel = by_domain["restaurant"], by_domain["hotel"]
+    check("batch ID: the time and a fingerprint, nothing else",
+          [bool(re.fullmatch(r"wp6-20261218T010000Z-[0-9a-f]{12}", b["batch_id"])) for b in batches], [True, True])
+    check("request ID: the same, with its own name",
+          [b["request_id"] == b["batch_id"].replace("wp6-", "wp6-request-", 1) for b in batches], [True, True])
+    check("the report says which searches a batch holds",
+          {r["batch_id"]: (r["round"], r["domain"], r["searches"]) for r in report["per_batch"]}[food["batch_id"]],
+          (1, "restaurant", ["gmap_noodles_example-town", "yelp_noodles_example-town"]))
     obs = {o["observation_id"]: o for o in food["observations"]}
     check("Google and Yelp in the same batch", sorted(obs), ["gmap.search:01", "gmap.search:03", "yelp.search:01"])
     check("Google ID", obs["gmap.search:01"]["provider_record_id"], "g-place-1")
@@ -125,6 +140,24 @@ with tempfile.TemporaryDirectory() as tmp:
     one, _ = build_batch([capture(1, "gmap_noodles_example-town", "restaurant", "gmap.search", GOOGLE),
                           capture(1, "yelp_noodles_example-town", "restaurant", "yelp.search", YELP)])
     check("one request built directly gives the same observations", one["observations"], food["observations"])
+    check("the same results from another folder give the same batch ID", one["batch_id"], food["batch_id"])
+    NOODLES = (1, "gmap_noodles_example-town", "restaurant", "gmap.search")
+    monday, tuesday = (build_batch([capture(*NOODLES, GOOGLE, at=at)])[0]
+                       for at in (T, "2026-12-19T01:00:00Z"))
+    check("BT17 the same search on another day: another batch ID", monday["batch_id"] != tuesday["batch_id"], True)
+    other = copy.deepcopy(GOOGLE)
+    other[0]["rating"] = 4.4
+    check("other results at the same time: another batch ID",
+          build_batch([capture(*NOODLES, other)])[0]["batch_id"] != monday["batch_id"], True)
+    check("the time in the ID is UTC", build_batch([capture(*NOODLES, GOOGLE, at="2026-12-18T09:00:00+08:00")])[0][
+        "batch_id"].split("-")[1], "20261218T010000Z")
+    db = Path(tmp) / "days.sqlite3"
+    with db_connection(db) as connection:
+        initialize_database(connection)
+    check("BT17 both days are saved, and the same batch again is a replay",
+          [(r.status, r.idempotent_replay) for r in (ingest_batch(b, db, resolver=StagedResolver(), now=NOW)
+                                                     for b in (monday, tuesday, monday))],
+          [("committed", False), ("committed", False), ("committed", True)])
     try:
         build_batch([capture(1, "gmap_noodles_example-town", "restaurant", "gmap.search", GOOGLE),
                      capture(1, "osm_hotels_example-town", "hotel", "osm.hotel.discover", OSM)])
@@ -146,6 +179,43 @@ with tempfile.TemporaryDirectory() as tmp:
             check(f"unsafe name refused: {bad}", "accepted", "refused")
         except ProducerError:
             check(f"unsafe name refused: {bad}", "refused", "refused")
+
+# ---------- one odd record: what is dropped, and what is kept (Part A 5.3) ----------
+GOOD = {"place_id": "g-1", "title": "Example Cafe", "gps_coordinates": {"latitude": 1.3, "longitude": 103.8},
+        "rating": 4.5, "reviews": 120}
+google, yelp, osm = MAPPERS["gmap.search"], MAPPERS["yelp.search"], MAPPERS["osm.hotel.discover"]
+batch, report = build_batch([capture(1, "gmap_x_y", "restaurant", "gmap.search", [
+    GOOD, {**GOOD, "title": " "}, {**GOOD, "gps_coordinates": {"latitude": 200, "longitude": 103.8}}])])
+check("BT03 only the good record is sent", [o["rank"] for o in batch["observations"]], [1])
+check("BT03 the other two are reported with the reason", [s.split(": ")[1] for s in report["skipped"]],
+      ["item without a name", "item with an impossible map point"])
+for point in ({"latitude": -91, "longitude": 103.8}, {"latitude": 1.3, "longitude": 181},
+              {"latitude": "1.3", "longitude": "103.8"}, {"latitude": 1.3}, {"latitude": True, "longitude": 103.8},
+              {"latitude": float("nan"), "longitude": 103.8}, "1.3,103.8"):
+    check(f"impossible point {point}: dropped", google.map({**GOOD, "gps_coordinates": point}),
+          (None, "item with an impossible map point"))
+for point in (None, {}, "", {"latitude": None, "longitude": None}):
+    check(f"missing point {point!r}: kept", google.map({**GOOD, "gps_coordinates": point})[0][0]["coordinates"], None)
+check("a point on the edge of the globe is allowed",
+      google.map({**GOOD, "gps_coordinates": {"latitude": 90, "longitude": -180}})[0][0]["coordinates"],
+      {"latitude": 90.0, "longitude": -180.0})
+yelp_item = {**YELP[0], "gps_coordinates": {"latitude": 1.3, "longitude": 999}}
+osm_item = {**OSM[0], "gps_coordinates": {"latitude": 999, "longitude": 103.8}}
+check("the same for Yelp and OpenStreetMap", (yelp.map(yelp_item)[1], osm.map(osm_item)[1]),
+      ("item with an impossible map point",) * 2)
+for rating, want, kept in ((7, None, 7), (-1, None, -1), ("4.5", None, "4.5"), (True, None, True), (float("nan"), None, "nan"),
+                           (0, 0.0, None), (5, 5.0, None), (None, None, None)):
+    fields, ext = google.map({**GOOD, "rating": rating})[0]
+    check(f"BT20 rating {rating!r}", (fields["rating"], ext.get("rating_original")), (want, kept))
+for count, want, kept in ((1.5, None, 1.5), (-3, None, -3), ("120", None, "120"), (0, 0, None), (None, None, None)):
+    fields, ext = google.map({**GOOD, "reviews": count})[0]
+    check(f"review count {count!r}", (fields["reviews_count"], ext.get("reviews_count_original")), (want, kept))
+check("hotel stars are never a rating", (osm.map({**OSM[0], "stars": 4})[0][0]["rating"],
+                                         osm.map({**OSM[0], "stars": 4})[0][1]["stars"]), (None, 4))
+batch, _ = build_batch([capture(1, "gmap_x_y", "restaurant", "gmap.search", [
+    {**GOOD, "phone": "+65 6000 0001", "rating": 7}, {**GOOD, "place_id": "g-2"}])])
+check("BT15 field_presence names every field with a value, and no other", [o["field_presence"] for o in batch["observations"]],
+      [["name", "coordinates", "phone", "reviews_count"], ["name", "coordinates", "rating", "reviews_count"]])
 
 print(f"Producer checks: {ok} passed, {fail} failed")
 sys.exit(1 if fail else 0)

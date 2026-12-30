@@ -27,7 +27,7 @@ codebase/.venv/bin/python student-a-checks/run_all.py
 | `check_name_street.py` | The three switches of candidate rule B: off by default; when on, only the intended cases change | 170 passed |
 | `check_candidate_rules.py` | The candidate rules A, B and C, all off by default (BT32 to BT38) | 30 passed |
 | `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format and its distances; the same-provider flag; the cut-off address search; removing one rule class | 46 passed |
-| `check_producer.py` | Producer mapping rules on invented saved outputs | 31 passed |
+| `check_producer.py` | Producer rules on invented saved outputs: the mapping, the batch IDs, what is dropped and what is kept (BT03, BT15, BT17, BT20) | 69 passed |
 | `check_no_producer.py` | Without `src/producer/`, every other module still imports, and a batch is still decided | 1 passed |
 | `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |
 | `check_ingestion.py` | The proposed storage changes, on temporary databases: the example through ingestion, an unsure listing coming back, the plan rules, the same listing in another domain, the existing resolver, upgrading version 0 and 1 databases, and expiry cleanup | 39 passed |

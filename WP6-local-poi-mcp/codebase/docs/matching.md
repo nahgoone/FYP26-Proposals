@@ -149,7 +149,12 @@ batches:
 
 - one mapper class per provider (`GoogleMapsMapper`, `YelpMapper`, `OsmMapper`);
 - `BatchBuilder` groups the searches of one request into one batch;
-- `build_batch()` builds one request's batch directly.
+- `build_batch()` builds one request's batch directly;
+- every batch has its own ID, made from the time and a fingerprint of its
+  content, with no search words. The report lists which searches it holds;
+- an item with no name, no ID or an impossible map point is left out and
+  reported. A wrong rating or review count is sent as null, and the original
+  stays in `extensions`.
 
 Command:
 

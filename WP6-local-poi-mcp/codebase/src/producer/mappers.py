@@ -6,12 +6,15 @@ observation fields (Match Guide Part A section 6).
   that is not the slug at the end of the listing link, compared after
   URL-decoding); OpenStreetMap <type>/<id> from the link. Never an arbitrary
   list element. No ID -> the item is skipped and reported.
-- Missing values stay null; empty coordinates are null, never (0, 0).
+- Missing values stay null; empty coordinates are null, never (0, 0). An
+  impossible map point -> the item is skipped and reported.
 - url is the business website only; listing links go to extensions.
 - categories: Google [type]; Yelp titles; OpenStreetMap key=value pairs from
   tourism, amenity and osm_tag=osm_category, without repeats.
 - rating stays on the provider's 0-5 star scale; price_level is always null;
-  the provider's price text is kept in extensions.
+  the provider's price text is kept in extensions. A rating outside 0-5 or a
+  review count that is not a whole number is sent as null, with the original in
+  extensions.
 - retention_class: project-use for Google and Yelp, permanent for OpenStreetMap
   (the approved retention rules).
 - Search-describing fields (OpenStreetMap's searched location and radius) go to
@@ -23,6 +26,7 @@ A new MetaRec tool means a new ToolMapper class and one line in MAPPERS.
 
 import hashlib
 import json
+import math
 from urllib.parse import unquote, urlsplit
 
 NEVER_STORED = {"user_reviews", "snippet", "highlights"}
@@ -48,28 +52,42 @@ def text_or_none(value):
     return value.strip() if isinstance(value, str) and value.strip() else None
 
 
+def is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+class ImpossiblePoint(ValueError):
+    """A map point that is there but cannot be one (Part A 5.3)."""
+
+
 def coordinates(value):
+    """The map point, or None when the provider sent none. A point that is not
+    two numbers, or lies outside the globe, is impossible, not missing."""
+    if not present(value):
+        return None
     if not isinstance(value, dict):
-        return None
+        raise ImpossiblePoint
     lat, lon = value.get("latitude"), value.get("longitude")
-    if isinstance(lat, bool) or isinstance(lon, bool) or not isinstance(lat, (int, float)) \
-            or not isinstance(lon, (int, float)):
+    if lat is None and lon is None:
         return None
-    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
-        return None
+    if not is_number(lat) or not is_number(lon) or not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ImpossiblePoint
     return {"latitude": float(lat), "longitude": float(lon)}
 
 
-def number_or_none(value):
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
-        return None
-    return float(value)
+def rating_or_none(value):
+    """A rating is a number from 0 to 5 (Part A 5.3)."""
+    return float(value) if is_number(value) and 0 <= value <= 5 else None
 
 
 def count_or_none(value):
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        return None
-    return value
+    """A review count is a whole number, 0 or more."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def original(value):
+    """A value kept as it came; a number that JSON cannot write, as text."""
+    return str(value) if isinstance(value, float) and not math.isfinite(value) else value
 
 
 # ---- the mappers ----------------------------------------------------------------
@@ -81,7 +99,10 @@ class ToolMapper:
     def map(self, item):
         """Returns ((fields, extensions), None) or (None, reason it was skipped)."""
         item = {k: v for k, v in item.items() if k not in NEVER_STORED}
-        mapped, reason = self.map_fields(item)
+        try:
+            mapped, reason = self.map_fields(item)
+        except ImpossiblePoint:
+            return None, "item with an impossible map point"
         if mapped is None:
             return None, reason
         fields, ext = mapped
@@ -90,6 +111,10 @@ class ToolMapper:
         fields["price_level"] = None
         if fields["rating"] is not None:
             ext["rating_scale"] = "provider stars 0-5, unchanged"
+        # A rating or review count that is sent as empty keeps its original here.
+        for field, key in (("rating", "rating"), ("reviews_count", "reviews")):
+            if fields[field] is None and present(item.get(key)):
+                ext[f"{field}_original"] = original(item[key])
         return (fields, ext), None
 
     def map_fields(self, item):
@@ -111,7 +136,7 @@ class GoogleMapsMapper(ToolMapper):
             "categories": [item["type"].strip()] if text_or_none(item.get("type")) else [],
             "phone": text_or_none(item.get("phone")),
             "url": text_or_none(item.get("website")),
-            "rating": number_or_none(item.get("rating")),
+            "rating": rating_or_none(item.get("rating")),
             "reviews_count": count_or_none(item.get("reviews")),
         }
         ext = {}
@@ -159,7 +184,7 @@ class YelpMapper(ToolMapper):
             "categories": list(dict.fromkeys(cats)),
             "phone": text_or_none(item.get("phone")),
             "url": None,                                  # the link is a Yelp listing, not a website
-            "rating": number_or_none(item.get("rating")),
+            "rating": rating_or_none(item.get("rating")),
             "reviews_count": count_or_none(item.get("reviews")),
         }
         ext = {"yelp_slug": slug_or_reason}

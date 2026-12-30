@@ -9,11 +9,16 @@ Each capture folder holds a manifest.json listing its capture files; each
 capture file holds one tool call: round, label, domain, tool, input, success,
 output (the items), error, captured_at_end and source_commit.
 
+Every batch gets its own batch ID, made from the time and a fingerprint of its
+content (batch_name below): the same search on another day gets another ID, and
+the same saved results always get the same one, so a replay is recognised.
+
 Failed searches with no later success become provider_errors entries with a
 safe code and a fixed sentence, never the raw error message.
 """
 
 from collections import Counter, defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 import json
 import re
@@ -51,6 +56,17 @@ def error_code(message: str) -> tuple[str, str]:
     if "nonetype" in text or "expected array" in text:
         return "PROVIDER_ERROR", "The provider returned an error instead of results."
     return "TOOL_FAILED", "The tool call failed."
+
+
+def batch_name(batch) -> str:
+    """'20261218T010000Z-3f9c2a71b0de': when the results were captured, and a
+    short fingerprint of the batch. No search words, because the batch ID is
+    kept permanently. The names of the capture folders are left out of the
+    fingerprint: the same results saved in another folder are the same batch."""
+    captured = datetime.fromisoformat(batch["captured_at"].replace("Z", "+00:00")).astimezone(timezone.utc)
+    ext = {k: v for k, v in batch["extensions"].items() if k != "capture_folders"}
+    ext["source_runs"] = [{k: v for k, v in run.items() if k != "capture_folder"} for run in ext["source_runs"]]
+    return f"{captured:%Y%m%dT%H%M%SZ}-{sha256({**batch, 'extensions': ext})[7:19]}"
 
 
 def load_captures(captures: Path):
@@ -132,11 +148,8 @@ class BatchBuilder:
                         report["skipped"].append(f"r{rnd} {label} rank {rank}: {reason}")
                         continue
                     observations.append(obs)
-            batch_id = safe_name(f"wp6pilot-r{rnd}-{domain}-{topic}", "batch name")
             batch = {
                 "schema_version": "poi-observation-batch/1.0",
-                "batch_id": batch_id,
-                "request_id": f"wp6pilot-request-r{rnd}-{topic}",
                 "captured_at": max(captured) if captured else max(
                     r["captured_at_end"] for _, rs in members for r in rs),
                 "query_context": {"domain": domain, "language": self.settings.language,
@@ -151,11 +164,15 @@ class BatchBuilder:
             }
             if self.settings.country:
                 batch["extensions"]["country"] = self.settings.country
+            name = batch_name(batch)
+            batch.update(batch_id=f"wp6-{name}", request_id=f"wp6-request-{name}")
             if self.settings.validate:
                 from src.models.contracts import POIObservationBatchV1
                 POIObservationBatchV1.model_validate_json(json.dumps(batch))   # raises on any mismatch
             batches.append(batch)
-            report["per_batch"].append({"batch_id": batch_id, "observations": len(observations),
+            report["per_batch"].append({"batch_id": batch["batch_id"], "round": rnd, "domain": domain,
+                                        "searches": [run["label"] for run in source_runs],
+                                        "observations": len(observations),
                                         "provider_errors": len(provider_errors)})
         return batches, summarise(batches, report)
 
