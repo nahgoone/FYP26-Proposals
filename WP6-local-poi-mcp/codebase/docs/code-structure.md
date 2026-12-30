@@ -15,6 +15,7 @@ src/
         repository.py
         match_index.py       # Student A proposal (commit 2): matching lookups
         retention.py
+        shown_values.py      # Student A proposal: which source's value is shown
         schema.sql           # sole SQL schema; current version 2
         runtime/             # local databases and backups; ignored by Git
     ingestion/

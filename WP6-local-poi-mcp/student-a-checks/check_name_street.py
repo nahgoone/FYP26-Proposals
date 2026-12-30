@@ -6,6 +6,8 @@ with a switch ON only the intended cases change, and part-vs-whole names
 (G8) and two different branches never become the same name.
 No network, no files written.
 """
+import sys
+
 import harness  # noqa: F401  (puts codebase/ on the import path)
 from harness import MemoryStore as PilotStore, RunSettings, apply, build_record, clean_observation, decide
 from src.resolution.staged.cleaning import clean_name, parse_address
@@ -132,3 +134,4 @@ rec, _ = process(s, obs(G, "g5", "Example Toast (Mall B)", "261 Example St, Sing
 check("E2E all on: two different branch tags -> not MATCH", rec["outcome"] != "MATCH", True)
 
 print(f"Name and street switch checks: {ok} passed, {fail} failed")
+sys.exit(1 if fail else 0)
