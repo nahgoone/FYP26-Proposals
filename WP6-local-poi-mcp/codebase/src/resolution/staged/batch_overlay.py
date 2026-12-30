@@ -26,20 +26,18 @@ class BatchOverlay:
         self.operations = []      # what the batch did, in order (for storage)
 
     # ---- writing (inside the batch only) ---------------------------------------
-    def new_place(self, poi_id, record, created_by, status="normal", possible_duplicate_of=None,
-                  fallback_key=None):
+    def new_place(self, poi_id, record, created_by, status="normal", possible_duplicate_of=None):
         self.added.new_place(poi_id, record, created_by, status=status,
-                             possible_duplicate_of=possible_duplicate_of, fallback_key=fallback_key)
-        self.operations.append(("new_place", poi_id, record, created_by, status,
-                                possible_duplicate_of, fallback_key))
+                             possible_duplicate_of=possible_duplicate_of)
+        self.operations.append(("new_place", poi_id, record, created_by, status, possible_duplicate_of))
         return poi_id
 
-    def attach(self, record, poi_id, fallback_key=None):
-        key = self.added.attach(record, poi_id, fallback_key)
+    def attach(self, record, poi_id):
+        key = self.added.attach(record, poi_id)
         if poi_id not in self.added.places:          # a stored place gains a listing
             self.extra_sources.setdefault(poi_id, []).append(key)
             self.extra_domains.setdefault(poi_id, set()).add(record["domain"])
-        self.operations.append(("attach", poi_id, record, fallback_key))
+        self.operations.append(("attach", poi_id, record))
         return key
 
     def reuse(self, record, key):
@@ -80,7 +78,8 @@ class BatchOverlay:
                 or self.base.source_current(source_key))
 
     def fallback_key_sources(self, fallback_key):
-        return self.base.fallback_key_sources(fallback_key) + self.added.fallback_key_sources(fallback_key)
+        stored = [(k, p) for k, p in self.base.fallback_key_sources(fallback_key) if k not in self.added.sources]
+        return stored + (self.added.fallback_key_sources(fallback_key) if self._searchable_added() else [])
 
     def bundles_near(self, point, radius_m):
         return self._merge(self.base.bundles_near(point, radius_m), self.added.bundles_near(point, radius_m))

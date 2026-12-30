@@ -17,6 +17,7 @@ from dataclasses import replace
 
 from src.resolution.staged.categories import compare_categories
 from src.resolution.staged.cleaning import haversine_m
+from src.resolution.staged.safeguards import has_unit_sign
 from src.resolution.staged.policy import (ACCEPT_RADIUS_M, CONFLICT_RADIUS_M, T4_ACCEPT_RADIUS_M,
                                           T4_CONFLICT_RADIUS_M, T4_LARGE_PLACE_LABELS)
 
@@ -217,7 +218,8 @@ def compare_bundle(incoming, bundle, settings):
         "website": compare_website(incoming["url"], bundle["url"]),
     }
     same_provider_other_id = (bundle["provider_id"] == incoming["provider_id"]
-                              and bundle["provider_record_id"] != incoming["provider_record_id"])
+                              and (incoming["provider_record_id"] is None
+                                   or bundle["provider_record_id"] != incoming["provider_record_id"]))
     return {
         "bundle_ref": bundle["bundle_ref"],
         "bundle_provider_id": bundle["provider_id"],
@@ -253,4 +255,12 @@ class BundleComparer:
         if (policy.name_filler_words or policy.name_branch_tag) and any(
                 hotel_against_restaurant(incoming["name"], b["name"]) for b in bundles):
             policy = self.without_b_names
-        return [compare_bundle(incoming, b, policy) for b in bundles]
+        return [{**compare_bundle(incoming, b, policy), **self.stored_facts(b)} for b in bundles]
+
+    @staticmethod
+    def stored_facts(bundle):
+        """What the unit safeguards need to know about the stored listing itself."""
+        a = bundle["address"]
+        return {"source_key": bundle["source_key"],
+                "_stored_unit": a["unit"] if a["status"]["unit"] == "PRESENT" else None,
+                "_stored_has_unit_sign": has_unit_sign(a)}

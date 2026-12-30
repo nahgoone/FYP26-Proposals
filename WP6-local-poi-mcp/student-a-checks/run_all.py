@@ -8,7 +8,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CHECKS = ["check_part_b.py", "check_address_reader.py", "check_x2_relaxation.py", "check_name_street.py",
-          "check_candidate_rules.py", "check_switches.py",
+          "check_candidate_rules.py", "check_switches.py", "check_fallback_key.py",
           "check_producer.py", "check_no_producer.py", "check_example.py",
           "check_ingestion.py", "check_match_index.py", "check_local_search.py", "check_shown_values.py"]
 

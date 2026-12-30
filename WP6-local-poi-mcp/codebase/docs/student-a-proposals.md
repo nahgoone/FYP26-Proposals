@@ -124,6 +124,15 @@ because Part A 11.2 and the design plan link the decision to the place.
   newest `observed_at` counts, not the batch loaded last; and listings emptied
   by the end-of-project clear are skipped. No table, column or index changed.
   The copy in `bundle_json` has one new value, `seen_at`.
+- **Update (commit 9):** the column `fallback_key` is now filled for every
+  record with a name and a map point (before, always empty). The key has five
+  parts: provider, name, map point, unit and category (Part A 8.1). It holds the
+  name, so the end-of-project clear must empty it for Google and Yelp rows.
+  **Still to build in storage before a record without a listing ID can come in:**
+  `provider_record_id` may be null in `models/contracts.py`,
+  `models/resolution.py`, `ingestion/service.py`, `db/repository.py`,
+  `db/schema.sql` and `db/retention.py`, and such a listing gets its own row.
+  Until then the producer leaves these items out, so nothing changes for you.
 
 ## 6. Unresolved places in the local search (commit 8)
 

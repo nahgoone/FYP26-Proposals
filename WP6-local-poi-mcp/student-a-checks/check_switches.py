@@ -1,5 +1,5 @@
 """Checks for the default policy and the parts added with the class layout:
-R2 (backup key), P2 (one kind of location evidence, off by default), which
+R2 (fallback key) on and off, P2 (one kind of location evidence, off by default), which
 records of the same batch a record can see, the decision and audit format, and
 that a rule class can be taken out without touching the others.
 
@@ -62,8 +62,8 @@ check("default: switched-off rules stay off",
        DEFAULT_POLICY.possible_duplicate_rule, DEFAULT_POLICY.street_word_swaps,
        DEFAULT_POLICY.name_filler_words, DEFAULT_POLICY.name_branch_tag,
        DEFAULT_POLICY.missing_unit_accepted], [False] * 8)
-check("as written: R2 and the X2 relaxation off",
-      (MatchPolicy.as_written().r2_fallback_key, MatchPolicy.as_written().x2_same_address), (False, False))
+check("as written: R2 on, the X2 relaxation off",
+      (MatchPolicy.as_written().r2_fallback_key, MatchPolicy.as_written().x2_same_address), (True, False))
 
 # ---------- R2: a record with no listing ID comes back ----------
 addr = "5 Example Road, Singapore 123456"
@@ -75,21 +75,9 @@ for policy, want_rule, want_sources in ((MatchPolicy(name="r2_on"), "R2", 1),
     check(f"{policy.name}: second appearance", (dec[1]["rule_id"], dec[1]["outcome"]), (want_rule, "MATCH"))
     check(f"{policy.name}: same place", com[0]["assigned_poi_id"] == com[1]["assigned_poi_id"], True)
     check(f"{policy.name}: listings stored", len(store.sources), want_sources)
-store, dec, *_ = run([batch("b1", "restaurant", obs(Y, None, "Example Bistro", None, HERE)),
-                      batch("b2", "restaurant", obs(Y, None, "Example Bistro", None, HERE))], DEFAULT_POLICY)
-check("R2: no key without an address (Part B TC30 still holds)", dec[1]["rule_id"] != "R2", True)
 store, dec, *_ = run([batch("c1", "restaurant", obs(G, "g-1", "Example Bistro", addr, HERE)),
                       batch("c2", "restaurant", obs(G, "g-1", "Example Bistro", addr, HERE))], DEFAULT_POLICY)
 check("a record with a listing ID still uses R1", dec[1]["rule_id"], "R1")
-idx = MemoryStore()
-p1 = idx.new_place(harness.clean_observation(obs(Y, None, "Example Bistro", addr, HERE), "restaurant", "s1",
-                                             DEFAULT_POLICY), "SEED", fallback_key="k")
-p2 = idx.new_place(harness.clean_observation(obs(Y, None, "Example Bistro", addr, NEAR), "restaurant", "s2",
-                                             DEFAULT_POLICY), "SEED", fallback_key="k")
-inc = harness.clean_observation(obs(Y, None, "Example Bistro", addr, HERE), "restaurant", "s3", DEFAULT_POLICY)
-r = StagedResolver(DEFAULT_POLICY)
-r.known.fallback.key_for = lambda record: "k"
-check("R2: a key with two owners is not used", (r.known.check(inc, idx) is None), True)
 
 # ---------- P2 (off by default): same name, point close, no address on one side ----------
 for policy, want in ((MatchPolicy(name="p2_off"), "R8"), (MatchPolicy(name="p2_on", p2_one_location=True), "R5")):

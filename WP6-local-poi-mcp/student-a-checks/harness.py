@@ -52,15 +52,15 @@ class MemoryStore(BundleIndex):
         self._next = 1
 
     def new_place(self, record, created_by, status="normal", note=None, poi_id=None,
-                  possible_duplicate_of=None, fallback_key=None):
+                  possible_duplicate_of=None):
         if poi_id is None:
             poi_id = f"{self.id_prefix}{self._next:04d}"
             self._next += 1
         return super().new_place(poi_id, record, created_by, status=status, note=note,
-                                 possible_duplicate_of=possible_duplicate_of, fallback_key=fallback_key)
+                                 possible_duplicate_of=possible_duplicate_of)
 
-    def attach(self, record, poi_id, fallback_key=None):
-        key = super().attach(record, poi_id, fallback_key)
+    def attach(self, record, poi_id):
+        key = super().attach(record, poi_id)
         self._seen(record, key, poi_id)
         return key
 
@@ -102,12 +102,12 @@ class MemoryStore(BundleIndex):
         """Write what one batch did, in order (storage's part, Part A 11.2)."""
         for op in overlay.operations:
             if op[0] == "new_place":
-                _, poi_id, record, created_by, status, unsure_of, fkey = op
+                _, poi_id, record, created_by, status, unsure_of = op
                 self.new_place(record, created_by, status=status, poi_id=poi_id,
-                               possible_duplicate_of=unsure_of, fallback_key=fkey)
+                               possible_duplicate_of=unsure_of)
             elif op[0] == "attach":
-                _, poi_id, record, fkey = op
-                self.attach(record, poi_id, fkey)
+                _, poi_id, record = op
+                self.attach(record, poi_id)
             else:
                 _, poi_id, record, key, _flags = op
                 self.reuse(record, key)

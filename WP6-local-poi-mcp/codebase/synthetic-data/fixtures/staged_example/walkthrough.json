@@ -98,7 +98,7 @@
      "rule_id": "R4",
      "reason_code": "NEW_NO_CANDIDATE",
      "candidate_poi_ids": [],
-     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "policy_version": "identity-dev-05/T3_TEST_ONLY",
      "decision_json": {
       "observation_ref": {
        "batch_id": "example-batch-1",
@@ -149,7 +149,7 @@
       "drift_flags": [],
       "versions": {
        "normalization": "normalization-dev-03",
-       "identity_policy": "identity-dev-04",
+       "identity_policy": "identity-dev-05",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
        "address_parser": "address-sg-dev-03",
@@ -180,7 +180,7 @@
      "website_key": null,
      "latitude": 1.3,
      "longitude": 103.8,
-     "fallback_key": null,
+     "fallback_key": "serpapi-google-maps | example noodle house | 1.30000,103.80000 | - | -",
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
@@ -502,7 +502,7 @@
      "candidate_poi_ids": [
       "poi_0001"
      ],
-     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "policy_version": "identity-dev-05/T3_TEST_ONLY",
      "decision_json": {
       "observation_ref": {
        "batch_id": "example-batch-2",
@@ -541,7 +541,7 @@
       "drift_flags": [],
       "versions": {
        "normalization": "normalization-dev-03",
-       "identity_policy": "identity-dev-04",
+       "identity_policy": "identity-dev-05",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
        "address_parser": "address-sg-dev-03",
@@ -560,7 +560,7 @@
      "candidate_poi_ids": [
       "poi_0001"
      ],
-     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "policy_version": "identity-dev-05/T3_TEST_ONLY",
      "decision_json": {
       "observation_ref": {
        "batch_id": "example-batch-2",
@@ -655,7 +655,7 @@
       "drift_flags": [],
       "versions": {
        "normalization": "normalization-dev-03",
-       "identity_policy": "identity-dev-04",
+       "identity_policy": "identity-dev-05",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
        "address_parser": "address-sg-dev-03",
@@ -674,7 +674,7 @@
      "candidate_poi_ids": [
       "poi_0001"
      ],
-     "policy_version": "identity-dev-04/T3_TEST_ONLY",
+     "policy_version": "identity-dev-05/T3_TEST_ONLY",
      "decision_json": {
       "observation_ref": {
        "batch_id": "example-batch-2",
@@ -798,7 +798,7 @@
       "drift_flags": [],
       "versions": {
        "normalization": "normalization-dev-03",
-       "identity_policy": "identity-dev-04",
+       "identity_policy": "identity-dev-05",
        "taxonomy": "taxonomy-dev-01",
        "config": "T3_TEST_ONLY",
        "address_parser": "address-sg-dev-03",
@@ -829,7 +829,7 @@
      "website_key": null,
      "latitude": 1.3,
      "longitude": 103.8,
-     "fallback_key": null,
+     "fallback_key": "serpapi-google-maps | example noodle house | 1.30000,103.80000 | - | -",
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
@@ -944,7 +944,7 @@
      "website_key": null,
      "latitude": 1.3001,
      "longitude": 103.8,
-     "fallback_key": null,
+     "fallback_key": "serpapi-yelp | example noodle house | 1.30010,103.80000 | - | -",
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-yelp:y-noodle-1@v1",
@@ -1058,7 +1058,7 @@
      "website_key": null,
      "latitude": 1.3,
      "longitude": 103.8001,
-     "fallback_key": null,
+     "fallback_key": "serpapi-yelp | example noodle house | 1.30000,103.80010 | 02-05 | -",
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-yelp:y-noodle-2@v1",

@@ -28,7 +28,7 @@ VERSIONS = {
     "normalization": "normalization-dev-03",
     "address_parser": "address-sg-dev-03",
     "taxonomy": "taxonomy-dev-01",
-    "identity_policy": "identity-dev-04",
+    "identity_policy": "identity-dev-05",
     "phone_validator": "sg-phone-regex-1",
 }
 
@@ -39,9 +39,8 @@ EARTH_RADIUS_M = 6_371_000.0
 @dataclass(frozen=True)
 class MatchPolicy:
     """Which parts of Part A are on. The defaults are the adopted rules:
-    Part A as written, plus the X2 relaxation adopted by the supervisor, and R2
-    on (it only acts on a record with no listing ID, which the shared batch
-    format does not allow today). `MatchPolicy.as_written()` gives Part A exactly as written."""
+    Part A as written, plus the X2 relaxation adopted by the supervisor.
+    `MatchPolicy.as_written()` gives Part A exactly as written."""
 
     name: str = "default"
     config_label: str = "T3_TEST_ONLY"
@@ -57,8 +56,9 @@ class MatchPolicy:
     same_batch_visibility: str = "all"
 
     # R2 (Part A 8.1, 9.5): recognise a returning record with no listing ID by
-    # a backup key. On, but it can only act once records without an ID are
-    # allowed into a batch.
+    # its fallback key (fallback_key.py). On: the key is saved for every
+    # record with a name and a map point. It can only act once records without
+    # an ID are allowed into a batch.
     r2_fallback_key: bool = True
 
     # X2 relaxation (Part A 9.4, adopted by the supervisor): a DIFFERENT name
@@ -97,8 +97,8 @@ class MatchPolicy:
     @classmethod
     def as_written(cls, **changes):
         """Part A exactly as written (the first test run's main settings):
-        X2 as written, R2 off."""
-        base = cls(name="main", x2_same_address=False, r2_fallback_key=False)
+        X2 as written."""
+        base = cls(name="main", x2_same_address=False)
         return replace(base, **changes)
 
     def switches(self):

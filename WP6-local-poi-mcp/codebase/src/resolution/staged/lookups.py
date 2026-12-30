@@ -21,6 +21,7 @@ from datetime import datetime
 from typing import Protocol
 
 from src.resolution.staged.cleaning import haversine_m
+from src.resolution.staged.fallback_key import fallback_key_of
 
 DRIFT_FIELDS = (("name", "NAME_CHANGED"), ("address", "ADDRESS_CHANGED"),
                 ("coordinates", "LOCATION_CHANGED"), ("phone", "PHONE_CHANGED"),
@@ -51,18 +52,23 @@ class CandidateLookups(Protocol):
     def is_verified_different(self, poi_id, provider_id, provider_record_id) -> bool: ...
 
 
+NO_ID = "no-id"      # the internal name of a listing with no listing ID starts with this
+
+
 def source_key_of(record):
     """The listing's key. A record with no listing ID gets a key of its own
     appearance, so it is never confused with another record."""
     if record["provider_record_id"] is None:
-        return ("no-id", record["ref"]["batch_id"] + "/" + record["ref"]["observation_id"])
+        return (NO_ID, record["ref"]["batch_id"] + "/" + record["ref"]["observation_id"])
     return (record["provider_id"], record["provider_record_id"])
 
 
 def make_bundle(record, key, version):
-    """`seen_at` is the last time the listing was seen with these details."""
+    """`seen_at` is the last time the listing was seen with these details. The ID
+    is the listing's own: a record without one may have joined it by rule R2."""
     return {"source_key": key, "version": version,
-            "bundle_ref": f"{key[0]}:{key[1]}@v{version}", "seen_at": record["observed_at"], **record}
+            "bundle_ref": f"{key[0]}:{key[1]}@v{version}", "seen_at": record["observed_at"], **record,
+            "provider_record_id": None if key[0] == NO_ID else key[1]}
 
 
 def emptied_bundle(key, version):
@@ -140,7 +146,6 @@ class BundleIndex:
         self.places = {}     # poi_id -> {"poi_id", "status", "created_by", "domains", "source_keys", ...}
         self.sources = {}    # source_key -> {"poi_id", "versions": [bundle, ...]}
         self.claims = {}     # source_key -> set of poi_ids (two owners = R0)
-        self.fallback = {}   # fallback key -> [source_key, ...]
         # Evidence no current provider sends (Part A 9.1, 9.4): kept so that
         # checks can supply it; empty otherwise.
         self.trusted_aliases = {}        # poi_id -> [{"exact_key", "token_key", "source", "date", "language"}]
@@ -148,7 +153,7 @@ class BundleIndex:
 
     # ---- writing (only the overlay and the checks call these) ----------------
     def new_place(self, poi_id, record, created_by, status="normal", note=None,
-                  possible_duplicate_of=None, fallback_key=None):
+                  possible_duplicate_of=None):
         self.places[poi_id] = {
             "poi_id": poi_id, "status": status, "created_by": created_by,
             "domains": {record["domain"]}, "source_keys": [],
@@ -156,16 +161,14 @@ class BundleIndex:
         }
         if possible_duplicate_of is not None:
             self.places[poi_id]["possible_duplicate_of"] = possible_duplicate_of
-        self.attach(record, poi_id, fallback_key)
+        self.attach(record, poi_id)
         return poi_id
 
-    def attach(self, record, poi_id, fallback_key=None):
+    def attach(self, record, poi_id):
         """Link a listing to a place (MATCH by R5, or a new place)."""
         key = source_key_of(record)
         self.sources[key] = {"poi_id": poi_id, "versions": [make_bundle(record, key, 1)]}
         self.claims.setdefault(key, set()).add(poi_id)
-        if fallback_key is not None:
-            self.fallback.setdefault(fallback_key, []).append(key)
         place = self.places.get(poi_id)
         if place is not None:
             place["source_keys"].append(key)
@@ -199,7 +202,7 @@ class BundleIndex:
         return src["versions"][-1] if src and src["versions"] else None
 
     def fallback_key_sources(self, fallback_key):
-        return [(k, self.sources[k]["poi_id"]) for k in self.fallback.get(fallback_key, [])]
+        return [(b["source_key"], p) for p, b in self._current() if fallback_key_of(b) == fallback_key]
 
     def bundles_near(self, point, radius_m):
         return [(p, b) for p, b in self._current()

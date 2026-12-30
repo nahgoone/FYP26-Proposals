@@ -21,12 +21,14 @@ from src.resolution.staged.decision import (DECISION_WORD, audit_id, audit_recor
                                             index_entry)
 from src.resolution.staged.decision_rules import OUTCOME, DecisionRules
 from src.resolution.staged.evidence import BundleComparer
+from src.resolution.staged.fallback_key import fallback_key_of
 from src.resolution.staged.ids import RandomIds
 from src.resolution.staged.known_listing import KnownListingCheck
+from src.resolution.staged.lookups import NO_ID
 from src.resolution.staged.policy import DEFAULT_POLICY
 from src.resolution.staged.records import RecordCleaner
 from src.resolution.staged.rule_outs import RuleOuts
-from src.resolution.staged.safeguards import Safeguards, building_context, has_unit_sign, major_conflicts
+from src.resolution.staged.safeguards import Safeguards, building_context, major_conflicts
 from src.resolution.staged.searches import CandidateFinder
 
 
@@ -44,7 +46,6 @@ class RecordOutcome:
     result: dict        # everything the rules worked out (for checks and reports)
     record: dict        # the IdentityDecision of Part A 10
     commit: dict        # the place the record is assigned to
-    fallback_key: str | None = None
 
 
 @dataclass
@@ -66,16 +67,14 @@ class BatchResolution:
         batch. Storage keeps one index row per stored record, so when an older
         record expires, the listing stays searchable through a newer one.
         Records with no listing ID get none (the shared format needs an ID)."""
-        fallback = {}
-        for o in self.outcomes:
-            if o.fallback_key:
-                fallback[o.commit["source_key"]] = o.fallback_key
         entries = []
         for o in self.outcomes:
             key = o.commit["source_key"]
-            if key[0] == "no-id":
+            if key[0] == NO_ID:
                 continue
-            entry = index_entry(self.overlay.source_current(key), o.commit["assigned_poi_id"], fallback.get(key))
+            bundle = self.overlay.source_current(key)
+            saved_key = fallback_key_of(bundle) if self.policy.r2_fallback_key else None
+            entry = index_entry(bundle, o.commit["assigned_poi_id"], saved_key)
             entry["observation_id"] = o.record["observation_ref"]["observation_id"]
             entries.append(entry)
         return entries
@@ -137,9 +136,8 @@ class StagedResolver:
                 record = build_record(incoming, result, self.policy)
                 if observe is not None:
                     observe(incoming, result, record, overlay)
-                fkey = self.known.fallback.key_for(incoming)
-                commit = self.apply(overlay, incoming, result, record, fkey)
-                resolution.outcomes.append(RecordOutcome(incoming, result, record, commit, fkey))
+                commit = self.apply(overlay, incoming, result, record)
+                resolution.outcomes.append(RecordOutcome(incoming, result, record, commit))
         except ResolutionError:
             self.ids.restore(mark)
             raise
@@ -166,10 +164,6 @@ class StagedResolver:
                     if c["evidence"]["name"] not in ("EXACT_NORMALIZED", "TOKEN_EQUIVALENT",
                                                      "CORE_EQUIVALENT", "BRANCH_EQUIVALENT"):
                         c["evidence"]["name"] = "KNOWN_ALIAS"        # P1 (Part A 9.1)
-            for c, b in zip(entries, view.place_bundles(poi_id)):
-                a = b["address"]
-                c["_stored_unit"] = a["unit"] if a["status"]["unit"] == "PRESENT" else None
-                c["_stored_has_unit_sign"] = has_unit_sign(a)
             compared[poi_id] = entries
         ctx = building_context(compared)
 
@@ -196,7 +190,7 @@ class StagedResolver:
                 "entries": infos, "boxes": boxes,
                 "past_possible_duplicate": self.boxes.possible_duplicate.match_past_it(rule, boxes, infos)}
 
-    def apply(self, overlay, incoming, result, record, fallback_key=None):
+    def apply(self, overlay, incoming, result, record):
         """What the answer does (Part A 11.2), inside the batch overlay only."""
         rule = result["rule"]
         if rule in ("R1", "R2"):
@@ -204,16 +198,16 @@ class StagedResolver:
             poi, created, key = result["poi_id"], False, result["key"]
         elif rule == "R5":
             poi, created = result["boxes"]["PASSES"][0], False     # reuse, not a merge
-            key = overlay.attach(incoming, poi, fallback_key)
+            key = overlay.attach(incoming, poi)
         elif OUTCOME[rule] == "NEW":
             poi, created = self.ids.new_place_id(), True
-            overlay.new_place(poi, incoming, rule, fallback_key=fallback_key)
+            overlay.new_place(poi, incoming, rule)
             key = overlay.added.places[poi]["source_keys"][0]
         else:                                                      # AMBIGUOUS: new unresolved place
             poi, created = self.ids.new_place_id(), True
             unsure_of = result["boxes"]["STILL_POSSIBLE"][0] if rule == "R8" else None
             overlay.new_place(poi, incoming, rule, status="unresolved",
-                              possible_duplicate_of=unsure_of, fallback_key=fallback_key)
+                              possible_duplicate_of=unsure_of)
             key = overlay.added.places[poi]["source_keys"][0]
         return {"observation_ref": incoming["ref"], "assigned_poi_id": poi, "created": created,
                 "status": overlay.place(poi)["status"], "source_key": key}

@@ -20,7 +20,8 @@ For each record, in batch order:
      place. If its details changed, the record with the newest `observed_at`
      counts, not the one loaded last (`ReturningListing`, Part A 8.5). Details
      of an old record that is loaded late stay as history.
-   - R2: a record with no listing ID matches a stored backup key.
+   - R2: a record with no listing ID has the same fallback key as one stored
+     listing, and nothing speaks against it (`FallbackKeyRule`).
 3. **Six searches**: location, name, address, postcode, phone and website
    (Part A 8.2 to 8.4). Each search keeps at most 100 places and notes when it
    was cut off.
@@ -44,7 +45,8 @@ view.
 | `policy.py` | `MatchPolicy` (every switch and the version label), distance settings | 9.3, 9.5 |
 | `cleaning.py`, `categories.py` | cleaning functions (`parse_address` runs one small `_take_` or `_read_` function per address part), category comparison | 7 |
 | `records.py` | `RecordCleaner`: a batch record becomes a clean record | 6, 7 |
-| `known_listing.py` | `KnownListingCheck` (R0, R1, R2), `FallbackKey` (the R2 key) | 8.1 |
+| `known_listing.py` | `KnownListingCheck` (R0, R1, R2) | 8.1 |
+| `fallback_key.py` | `fallback_key_of` (the five-part key), `FallbackKeyRule` (R2: one owner, no conflict, no unit problem) | 8.1 |
 | `lookups.py` | `CandidateLookups` (the read-only lookups storage must offer), `BundleIndex` (an in-memory version), `ReturningListing` (what a known listing's next record changes) | 8.1, 8.2, 8.5 |
 | `searches.py` | `Search` base class; `LocationSearch`, `NameSearch`, `AddressSearch`, `PostcodeSearch`, `PhoneSearch` and `WebsiteSearch`; `CandidateFinder` | 8.2 to 8.4 |
 | `evidence.py` | `BundleComparer` and the field comparisons | 8.5, 8.6 |
@@ -75,7 +77,7 @@ take its class out of the list its group runs. For example,
 | --- | --- | --- |
 | P0, P1, G1 to G8, X1 to X3, boxes, R0 to R9 | on | Part A as written |
 | X2 relaxation: a different name at the same address rules a candidate out | on | adopted by the supervisor |
-| R2 backup key for a record with no listing ID | on, but inactive | The shared format requires a listing ID today, so no record reaches R2. |
+| R2 fallback key for a record with no listing ID | on: the key is saved for every record with a name and a map point | It cannot join anything yet: the shared format requires a listing ID today, and the producer leaves out an item without one. |
 | P2: accept with only one kind of location evidence (candidate rule A) | off | Part A 9.3 |
 | Name-and-phone accept rule; larger distances for large places | off | Part A 9.3 |
 | Possible-duplicate rule | off | draft in Part A 9.4 |
@@ -85,8 +87,8 @@ take its class out of the list its group runs. For example,
 | Distances in the audit record | on | Part A 11.4 |
 | Distances | 1000 m search, 100 m accept, 2000 m conflict | test values from Part B, B.2 |
 
-`MatchPolicy.as_written()` gives Part A exactly as written (X2 relaxation and
-R2 off). The checks use it.
+`MatchPolicy.as_written()` gives Part A exactly as written (X2 relaxation
+off). The checks use it.
 
 ## What the plan contains
 

@@ -36,6 +36,7 @@ import sqlite3
 
 from src.db.repository import json_text
 from src.resolution.staged.cleaning import haversine_m
+from src.resolution.staged.fallback_key import fallback_key_of
 from src.resolution.staged.lookups import (emptied_bundle, same_house_and_street, same_name,
                                            same_phone, same_postcode, same_website)
 
@@ -115,12 +116,8 @@ class MatchIndex:
         return _bundle(row[0], *source_key)
 
     def fallback_key_sources(self, fallback_key) -> list:
-        rows = self.connection.execute(
-            "SELECT m.provider_id, m.provider_record_id, s.poi_id, MIN(m.rowid) AS first_row "
-            "FROM poi_match_index m JOIN poi_sources s USING (provider_id, provider_record_id) "
-            "WHERE m.fallback_key = ? AND s.poi_id IS NOT NULL "
-            "GROUP BY m.provider_id, m.provider_record_id ORDER BY first_row", (fallback_key,))
-        return [((row[0], row[1]), row[2]) for row in rows]
+        found = self._matching("fallback_key = ?", (fallback_key,), lambda b: fallback_key_of(b) == fallback_key)
+        return [(b["source_key"], poi_id) for poi_id, b in found]
 
     def bundles_near(self, point, radius_m) -> list:
         lat, lon = point

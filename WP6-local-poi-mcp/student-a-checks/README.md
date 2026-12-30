@@ -26,7 +26,8 @@ codebase/.venv/bin/python student-a-checks/run_all.py
 | `check_x2_relaxation.py` | The X2 relaxation (a different name at the same address), off and on | 7 passed |
 | `check_name_street.py` | The three switches of candidate rule B: off by default; when on, only the intended cases change | 170 passed |
 | `check_candidate_rules.py` | The candidate rules A, B and C, all off by default (BT32 to BT38) | 30 passed |
-| `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format and its distances; the same-provider flag; the cut-off address search; removing one rule class | 46 passed |
+| `check_switches.py` | Default settings; R2 on and off; P2 on and off; which same-batch records are visible; the plan format and its distances; the same-provider flag; the cut-off address search; removing one rule class | 44 passed |
+| `check_fallback_key.py` | The fallback key and rule R2 for a record with no listing ID (BT24 to BT31): the five parts, when it may join, and the key saved in the database | 27 passed |
 | `check_producer.py` | Producer rules on invented saved outputs: the mapping, the batch IDs, the price signs, what is dropped and what is kept (BT03, BT15, BT16, BT17, BT20) | 84 passed |
 | `check_no_producer.py` | Without `src/producer/`, every other module still imports, and a batch is still decided | 1 passed |
 | `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |
