@@ -92,9 +92,11 @@ Use `uv run python -m src.mcp.client search --help` for the complete command.
 ## Retrieval behaviour
 
 The search opens SQLite in read-only mode with `query_only` enabled. One read
-transaction covers schema checks and evidence selection. It ignores ambiguous
-or rejected assignments, expired observations and observations dated after the
-snapshot time. Source and freshness restrictions apply to evidence before
+transaction covers schema checks and evidence selection. It ignores rejected
+assignments, expired observations and observations dated after the snapshot
+time. Every result has a `status`: `normal`, or `unresolved` for a place we are
+not sure about (it may be the same as another result). A client should show
+that sign to the user. Source and freshness restrictions apply to evidence before
 fields are selected, so excluded sources cannot supply a returned value.
 
 The baseline ranks by the number of query-token matches in the name, then

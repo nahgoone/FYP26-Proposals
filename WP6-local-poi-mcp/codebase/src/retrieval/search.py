@@ -143,6 +143,7 @@ def _item(
         warnings.add("SOURCE_REFERENCES_LIMITED")
     return LocalPOIItemV1(
         poi_id=poi_id,
+        status=rows[0]["place_status"],
         **fields,
         distance_m=round(distance, 3) if distance is not None else None,
         source_names=sorted(providers),
@@ -175,13 +176,17 @@ def search_local_pois(
         Repository(
             connection
         )  # Register precise UTC timestamp comparison for legacy rows.
+        # Student A proposal (commit 8): places we are not sure about are
+        # returned too, with their status (Part A 11.6). See change 6.
+        # Original: ... AND d.decision NOT IN ('ambiguous','rejected') "
         sql = (
             "SELECT o.batch_id, o.observation_id, o.provider_id, o.provider_record_id, o.observed_at, "
             "o.name, o.address, o.phone, o.latitude, o.longitude, o.categories_json, o.url, o.rating, "
-            "o.reviews_count, o.price_level, o.field_presence_json, d.poi_id FROM poi_observations o "
+            "o.reviews_count, o.price_level, o.field_presence_json, d.poi_id, "
+            "p.status AS place_status FROM poi_observations o "
             "JOIN observation_decisions d USING (batch_id, observation_id) "
             "JOIN pois p ON p.poi_id=d.poi_id "
-            "WHERE p.domain=? AND d.decision NOT IN ('ambiguous','rejected') "
+            "WHERE p.domain=? AND d.decision <> 'rejected' "
             "AND (o.expires_at IS NULL OR wp6_utc_timestamp(o.expires_at)>?) "
             "AND wp6_utc_timestamp(o.observed_at)<=?"
         )

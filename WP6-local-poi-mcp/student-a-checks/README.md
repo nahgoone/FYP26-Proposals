@@ -32,6 +32,7 @@ codebase/.venv/bin/python student-a-checks/run_all.py
 | `check_example.py` | The worked example in `codebase/synthetic-data/fixtures/staged_example/` is rebuilt exactly | 3 passed |
 | `check_ingestion.py` | The proposed storage changes, on temporary databases: the example through ingestion, an unsure listing coming back, the plan rules, the same listing in another domain, the existing resolver, upgrading version 0 and 1 databases, and expiry cleanup | 39 passed |
 | `check_match_index.py` | The match index: the newest record counts (BT13), the matching after the end-of-project clear, the same answers as the in-memory index on 480 random records, and no search reads the whole table | 21 passed |
+| `check_local_search.py` | Unresolved places in the app search, with their `status` (BT10, BT19), also through the MCP server's output check | 10 passed |
 | `check_shown_values.py` | Which source's value is shown for each field (Match Guide Part A 11.6): the order of sources, the rating pair, two listings of one provider, and old values | 30 passed |
 | `run_all.py` | Runs all of the above | "All checks as expected." |
 

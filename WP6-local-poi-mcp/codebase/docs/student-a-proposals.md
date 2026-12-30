@@ -125,6 +125,19 @@ because Part A 11.2 and the design plan link the decision to the place.
   by the end-of-project clear are skipped. No table, column or index changed.
   The copy in `bundle_json` has one new value, `seen_at`.
 
+## 6. Unresolved places in the local search (commit 8)
+
+- Why: many unresolved places are real places. The supervisor decided that the
+  search returns them, with a sign that we are not sure (Part A 11.6). Before,
+  such a place was hidden at first and appeared, without a sign, once its record
+  came back.
+- `models/search.py`, `LocalPOIItemV1`: one new field, `status` (`normal` or
+  `unresolved`). It is read from `pois.status`, never from the decision word.
+- `retrieval/search.py`: only `rejected` decisions are left out now.
+- The MCP server needs no change: it builds its output schema from the model.
+  A client that keeps its own copy of the old schema must add the field.
+- To drop it: remove the field and restore the marked original line.
+
 ## Schema version 2 and its upgrade
 
 - `db/schema.sql` is now the only maintained SQL schema and creates version 2
@@ -173,7 +186,8 @@ delivered package.
 1. Decision and status words: `exact_provider_id`, `match`, `new_entity`,
    `ambiguous`; `normal` / `unresolved`.
 2. Matches across domains: minimum change, or places with several domains?
-3. Should local search show unresolved places?
+3. (Settled by the supervisor: yes, with a sign, see change 6. Still open: is
+   the field `status` right?)
 4. (Settled: yes.) May audit records keep distances (for example "52 m apart")?
 5. Change 2: this way, or the alternative above?
 

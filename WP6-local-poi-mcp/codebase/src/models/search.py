@@ -102,6 +102,10 @@ class SourceReference(ContractModel):
 
 class LocalPOIItemV1(ContractModel):
     poi_id: Identifier
+    # Student A proposal (commit 8): "unresolved" means we are not sure whether
+    # this is a place of its own (Part A 11.6). Read from the place, never from
+    # the decision word. See docs/student-a-proposals.md, change 6.
+    status: Literal["normal", "unresolved"]
     name: Annotated[str, StringConstraints(min_length=1, max_length=300)]
     address: Annotated[str, StringConstraints(max_length=500)] | None = None
     phone: Annotated[str, StringConstraints(max_length=80)] | None = None
