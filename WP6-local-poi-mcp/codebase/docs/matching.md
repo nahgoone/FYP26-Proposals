@@ -17,7 +17,9 @@ For each record, in batch order:
 2. **Known listing?** (Part A 8.1)
    - R0: the listing is owned by more than one place, so the batch stops.
    - R1: this exact listing is already stored, so the record goes to the same
-     place.
+     place. If its details changed, the record with the newest `observed_at`
+     counts, not the one loaded last (`ReturningListing`, Part A 8.5). Details
+     of an old record that is loaded late stay as history.
    - R2: a record with no listing ID matches a stored backup key.
 3. **Six searches**: location, name, address, postcode, phone and website
    (Part A 8.2 to 8.4). Each search keeps at most 100 places and notes when it
@@ -43,7 +45,7 @@ view.
 | `cleaning.py`, `categories.py` | cleaning functions (`parse_address` runs one small `_take_` or `_read_` function per address part), category comparison | 7 |
 | `records.py` | `RecordCleaner`: a batch record becomes a clean record | 6, 7 |
 | `known_listing.py` | `KnownListingCheck` (R0, R1, R2), `FallbackKey` (the R2 key) | 8.1 |
-| `lookups.py` | `CandidateLookups` (the read-only lookups storage must offer), `BundleIndex` (an in-memory version) | 8.2 |
+| `lookups.py` | `CandidateLookups` (the read-only lookups storage must offer), `BundleIndex` (an in-memory version), `ReturningListing` (what a known listing's next record changes) | 8.1, 8.2, 8.5 |
 | `searches.py` | `Search` base class; `LocationSearch`, `NameSearch`, `AddressSearch`, `PostcodeSearch`, `PhoneSearch` and `WebsiteSearch`; `CandidateFinder` | 8.2 to 8.4 |
 | `evidence.py` | `BundleComparer` and the field comparisons | 8.5, 8.6 |
 | `safeguards.py` | `Safeguards` with `Designators` (G7), `KnownDisagreement` (G4), `UnitMustMatch` (G3) and `UnitNeeded` (G2) | 9.2 |
@@ -104,8 +106,9 @@ R2 off). The checks use it.
   boxes, versions and distances in metres. It holds no names, addresses, map
   points or ratings, because audit records are kept permanently.
 - `match_index`: one entry per record: the cleaned keys and cleaned copy of its
-  listing's newest version. Storage keeps these to answer the lookups, and
-  deletes each one with its record.
+  listing's current details, with the last time they were seen (`seen_at`).
+  Storage keeps these to answer the lookups, and deletes each one with its
+  record.
 - each new place has a `status`, and an unresolved place made by R8 names the
   place it might duplicate (`possible_duplicate_of`).
 
@@ -137,6 +140,15 @@ With the proposed storage changes, the database view (`ResolverView` in
 `src/db/repository.py`) answers these from the `poi_match_index` table
 (`src/db/match_index.py`), in the same order as the in-memory `BundleIndex`.
 Every batch of both earlier test runs gives the same decisions through either.
+A search first picks the listings by their keys and then reads only those
+listings, so its cost depends on what it finds, not on the size of the table.
+
+**After the end-of-project clear** (Part A 15), a Google or Yelp row is still
+there, but its keys are empty and its `bundle_json` is `{}`. The matching leaves
+such a listing out of every search and comparison. If the listing comes back, it
+is recognised by its ID, keeps its place, and its details become the next
+version. The clear must keep the rows, their IDs and their `version`.
+
 Trusted other names and verified-different pairs have no table yet, because no
 provider sends them, so those lookups return nothing.
 The worked example in `synthetic-data/fixtures/staged_example/` lists every
@@ -154,7 +166,11 @@ batches:
   content, with no search words. The report lists which searches it holds;
 - an item with no name, no ID or an impossible map point is left out and
   reported. A wrong rating or review count is sent as null, and the original
-  stays in `extensions`.
+  stays in `extensions`;
+- `price_level` comes from the price signs only: `$` to `$$$$` are 1 to 4
+  (`PriceLevel`). An amount of money, also a hotel price, stays null. The price
+  text stays in `extensions.price`, and the version name of these rules in
+  `extensions.price_level_rules`.
 
 Command:
 

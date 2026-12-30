@@ -9,7 +9,7 @@ class ProducerSettings:
     # setting, Singapore only). None writes no country.
     country: str | None = "SG"
     # Version label written into every batch's extensions.
-    version: str = "wp6-producer/2"
+    version: str = "wp6-producer/3"
     # Language of the searches.
     language: str = "en"
     # Check every batch with the shared batch model before returning it.

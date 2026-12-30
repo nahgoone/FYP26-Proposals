@@ -113,8 +113,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check("rank kept from the tool call", obs["gmap.search:03"]["rank"], 3)
     check("never-stored fields are gone",
           any(k in json.dumps(food) for k in ("never stored", "user_reviews", "snippet")), False)
-    check("price level always empty, price text kept", (obs["gmap.search:01"]["price_level"],
-                                                        obs["gmap.search:01"]["extensions"]["price"]), (None, "$$"))
+    check("price signs become a level, price text and rules version kept",
+          (obs["gmap.search:01"]["price_level"], obs["gmap.search:01"]["extensions"]["price"],
+           obs["gmap.search:01"]["extensions"]["price_level_rules"]), (2, "$$", "price-level-dev-01"))
+    check("no price: no level and no rules version",
+          (obs["gmap.search:03"]["price_level"], "price_level_rules" in obs["gmap.search:03"]["extensions"]), (None, False))
     check("retention: Google and Yelp project-use", {o["retention_class"] for o in food["observations"]},
           {"project-use"})
     check("skipped items are reported", len(report["skipped"]), 2)
@@ -210,6 +213,14 @@ for rating, want, kept in ((7, None, 7), (-1, None, -1), ("4.5", None, "4.5"), (
 for count, want, kept in ((1.5, None, 1.5), (-3, None, -3), ("120", None, "120"), (0, 0, None), (None, None, None)):
     fields, ext = google.map({**GOOD, "reviews": count})[0]
     check(f"review count {count!r}", (fields["reviews_count"], ext.get("reviews_count_original")), (want, kept))
+hotel = MAPPERS["gmap.hotel.search"]
+for mapper, price, want in ((hotel, "$88", None), (hotel, "$135", None), (hotel, "$241", None), (hotel, "$1,455", None),
+                            (hotel, "$$", 2), (hotel, "S$150", None), (hotel, None, None), (google, "$25", None),
+                            (google, "$", 1), (google, " $$$ ", 3), (google, "$$$$", 4), (google, "$$$$$", None),
+                            (google, "$10-20", None), (google, 25, None)):
+    fields, ext = mapper.map({**GOOD, "price": price})[0]
+    check(f"BT16 price {price!r}", (fields["price_level"], ext.get("price"), "price_level_rules" in ext),
+          (want, price, price is not None))
 check("hotel stars are never a rating", (osm.map({**OSM[0], "stars": 4})[0][0]["rating"],
                                          osm.map({**OSM[0], "stars": 4})[0][1]["stars"]), (None, 4))
 batch, _ = build_batch([capture(1, "gmap_x_y", "restaurant", "gmap.search", [

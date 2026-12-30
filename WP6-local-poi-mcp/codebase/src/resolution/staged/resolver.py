@@ -187,7 +187,8 @@ class StagedResolver:
                           "ruled_out_by": self.rule_outs.first(c["evidence"], x3)})
             place = view.place(poi_id)
             infos[poi_id] = {"bundles": entries, "conflicts": conflicts, "status": place["status"],
-                             "possible_duplicate_of": place.get("possible_duplicate_of")}
+                             "possible_duplicate_of": place.get("possible_duplicate_of"),
+                             "emptied_providers": place.get("emptied_providers", set())}
 
         boxes = self.boxes.sort(infos)
         rule = self.rules.first(self.rules.after_boxes, {"boxes": boxes, "infos": infos})

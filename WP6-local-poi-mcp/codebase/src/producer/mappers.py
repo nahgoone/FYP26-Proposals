@@ -11,10 +11,12 @@ observation fields (Match Guide Part A section 6).
 - url is the business website only; listing links go to extensions.
 - categories: Google [type]; Yelp titles; OpenStreetMap key=value pairs from
   tourism, amenity and osm_tag=osm_category, without repeats.
-- rating stays on the provider's 0-5 star scale; price_level is always null;
-  the provider's price text is kept in extensions. A rating outside 0-5 or a
+- rating stays on the provider's 0-5 star scale. A rating outside 0-5 or a
   review count that is not a whole number is sent as null, with the original in
   extensions.
+- price_level: only the price signs, $ to $$$$ = 1 to 4 (PriceLevel). An amount
+  of money stays null. The provider's price text is kept in extensions, next to
+  the version name of these price rules.
 - retention_class: project-use for Google and Yelp, permanent for OpenStreetMap
   (the approved retention rules).
 - Search-describing fields (OpenStreetMap's searched location and radius) go to
@@ -27,6 +29,7 @@ A new MetaRec tool means a new ToolMapper class and one line in MAPPERS.
 import hashlib
 import json
 import math
+import re
 from urllib.parse import unquote, urlsplit
 
 NEVER_STORED = {"user_reviews", "snippet", "highlights"}
@@ -90,6 +93,21 @@ def original(value):
     return str(value) if isinstance(value, float) and not math.isfinite(value) else value
 
 
+class PriceLevel:
+    """The provider's price text -> price_level (Part A 11.6). Only price signs
+    are a level. An amount (also a hotel price), a range, any other text or no
+    price gives None, never 0: its currency and conditions may be unclear."""
+
+    version = "price-level-dev-01"
+    signs = re.compile(r"\${1,4}")
+
+    @classmethod
+    def of(cls, text):
+        if isinstance(text, str) and cls.signs.fullmatch(text.strip()):
+            return len(text.strip())
+        return None
+
+
 # ---- the mappers ----------------------------------------------------------------
 
 class ToolMapper:
@@ -108,7 +126,9 @@ class ToolMapper:
         fields, ext = mapped
         if fields["name"] is None:
             return None, "item without a name"
-        fields["price_level"] = None
+        fields["price_level"] = PriceLevel.of(item.get("price"))
+        if present(item.get("price")):
+            ext["price_level_rules"] = PriceLevel.version
         if fields["rating"] is not None:
             ext["rating_scale"] = "provider stars 0-5, unchanged"
         # A rating or review count that is sent as empty keeps its original here.

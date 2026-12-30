@@ -184,6 +184,7 @@
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+      "seen_at": "2026-12-18T01:00:00Z",
       "ref": {
        "batch_id": "example-batch-1",
        "observation_id": "b1-google-1"
@@ -832,6 +833,7 @@
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-google-maps:g-noodle-1@v1",
+      "seen_at": "2026-12-18T01:00:00Z",
       "ref": {
        "batch_id": "example-batch-1",
        "observation_id": "b1-google-1"
@@ -946,6 +948,7 @@
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-yelp:y-noodle-1@v1",
+      "seen_at": "2026-12-18T01:00:00Z",
       "ref": {
        "batch_id": "example-batch-2",
        "observation_id": "b2-yelp-1"
@@ -1059,6 +1062,7 @@
      "bundle": {
       "version": 1,
       "bundle_ref": "serpapi-yelp:y-noodle-2@v1",
+      "seen_at": "2026-12-18T01:00:00Z",
       "ref": {
        "batch_id": "example-batch-2",
        "observation_id": "b2-yelp-2"

@@ -23,7 +23,7 @@ if str(CODEBASE) not in sys.path:
 from src.resolution.staged.cleaning import clean_coordinates          # noqa: E402
 from src.resolution.staged.decision import build_record                # noqa: E402
 from src.resolution.staged.ids import RepeatableIds                    # noqa: E402
-from src.resolution.staged.lookups import BundleIndex, drift_flags, make_bundle, source_key_of  # noqa: E402
+from src.resolution.staged.lookups import BundleIndex, ReturningListing, source_key_of  # noqa: E402
 from src.resolution.staged.policy import MatchPolicy                   # noqa: E402
 from src.resolution.staged.records import clean_observation            # noqa: E402
 from src.resolution.staged.resolver import ResolutionError, StagedResolver  # noqa: E402
@@ -65,15 +65,17 @@ class MemoryStore(BundleIndex):
         return key
 
     def reuse(self, record, key):
-        """The same listing came back: keep the place; new version if changed."""
+        """The same listing came back: keep the place; new version if changed,
+        unless the record is older than what is stored."""
         source = self.sources[key]
-        current = source["versions"][-1]
-        flags = drift_flags(current["raw"], record["raw"])
-        if flags:
-            source["versions"].append(make_bundle(record, key, current["version"] + 1))
+        back = ReturningListing(source["versions"][-1], record, key)
+        if back.replaced:
+            source["versions"].append(back.current)
+        else:
+            source["versions"][-1] = back.current
         self.places[source["poi_id"]]["domains"].add(record["domain"])
         self._seen(record, key, source["poi_id"])
-        return flags
+        return back.flags
 
     def _seen(self, record, key, poi_id):
         self.seen_in.append({"ref": record["ref"], "rank": record["rank"],

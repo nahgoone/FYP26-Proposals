@@ -13,9 +13,11 @@ for the database. It never touches a database file.
 A bundle is the clean record (see records.py) plus:
   source_key  (provider_id, provider_record_id), or ("no-id", "<batch>/<observation>")
   version     1, 2, ... (a new version only when the listing's details changed)
+  seen_at     the last time the listing was seen with these details
   bundle_ref  "<provider_id>:<provider_record_id>@v<version>"
 """
 
+from datetime import datetime
 from typing import Protocol
 
 from src.resolution.staged.cleaning import haversine_m
@@ -58,13 +60,53 @@ def source_key_of(record):
 
 
 def make_bundle(record, key, version):
+    """`seen_at` is the last time the listing was seen with these details."""
     return {"source_key": key, "version": version,
-            "bundle_ref": f"{key[0]}:{key[1]}@v{version}", **record}
+            "bundle_ref": f"{key[0]}:{key[1]}@v{version}", "seen_at": record["observed_at"], **record}
+
+
+def emptied_bundle(key, version):
+    """A listing whose details were removed by the end-of-project clear (Part A
+    15). Its ID and version number stay; it holds nothing to compare with."""
+    return {"source_key": key, "version": version, "seen_at": None, "emptied": True,
+            "raw": {"categories": []}}
 
 
 def drift_flags(old_raw, new_raw):
     """Part A 8.1 'same record, changed details': which fields changed."""
     return [flag for field, flag in DRIFT_FIELDS if old_raw.get(field) != new_raw.get(field)]
+
+
+def is_older(time, than):
+    """True only when both times are known and `time` is the earlier one."""
+    if time is None or than is None:
+        return False
+    return _as_time(time) < _as_time(than)
+
+
+def _as_time(value):
+    return datetime.fromisoformat(value.replace("Z", "+00:00")) if isinstance(value, str) else value
+
+
+class ReturningListing:
+    """What a record of a known listing does to the listing's current bundle
+    (Part A 8.1 and 8.5). "Current" is the newest observed_at, not the record
+    loaded last; at equal times, the one saved last.
+
+      flags     which details differ from the current bundle
+      current   the listing's current bundle afterwards
+      replaced  True when the record's details became the new current version.
+                An older record that is loaded late replaces nothing: its
+                details stay as history in the stored observation."""
+
+    def __init__(self, current, record, key):
+        self.flags = drift_flags(current["raw"], record["raw"])
+        late = is_older(record["observed_at"], current["seen_at"])
+        self.replaced = bool(self.flags) and not late
+        if self.replaced:
+            self.current = make_bundle(record, key, current["version"] + 1)
+        else:
+            self.current = current if late else {**current, "seen_at": record["observed_at"]}
 
 
 # ---- predicates shared by every implementation ------------------------------

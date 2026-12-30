@@ -12,7 +12,7 @@ With the policy's same_batch_visibility = "exact_id_only", the searches do not
 see the batch's additions; only the listing-ID check does.
 """
 
-from src.resolution.staged.lookups import BundleIndex, drift_flags, make_bundle, source_key_of
+from src.resolution.staged.lookups import BundleIndex, ReturningListing
 
 
 class BatchOverlay:
@@ -22,6 +22,7 @@ class BatchOverlay:
         self.added = BundleIndex()
         self.extra_sources = {}   # stored poi_id -> source keys attached in this batch
         self.extra_domains = {}   # stored poi_id -> domains seen in this batch
+        self.seen_again = {}      # source key -> its unchanged bundle with a newer seen_at
         self.operations = []      # what the batch did, in order (for storage)
 
     # ---- writing (inside the batch only) ---------------------------------------
@@ -43,19 +44,25 @@ class BatchOverlay:
 
     def reuse(self, record, key):
         """R1 or R2: the same listing came back. Keep its place and status; if
-        details changed, keep a new version and return the drift flags
-        (Part A 8.1). Never moves the place."""
-        current = self.source_current(key)
+        details changed, return the drift flags and keep a new version, unless
+        the record is older than what we have (Part A 8.1, 8.5). Never moves
+        the place."""
+        before = self.source_current(key)
         poi_id = next(iter(self.source_owners(key)))
-        flags = drift_flags(current["raw"], record["raw"])
-        if flags:
-            self.added.add_version(key, poi_id, make_bundle(record, key, current["version"] + 1))
+        back = ReturningListing(before, record, key)
+        if back.replaced:
+            self.added.add_version(key, poi_id, back.current)
+            self.seen_again.pop(key, None)
+            if before.get("emptied"):                # searchable again
+                self.extra_sources.setdefault(poi_id, []).append(key)
+        else:
+            self.seen_again[key] = back.current
         if poi_id in self.added.places:
             self.added.places[poi_id]["domains"].add(record["domain"])
         else:
             self.extra_domains.setdefault(poi_id, set()).add(record["domain"])
-        self.operations.append(("reuse", poi_id, record, key, flags))
-        return flags
+        self.operations.append(("reuse", poi_id, record, key, back.flags))
+        return back.flags
 
     # ---- reading ---------------------------------------------------------------
     def _searchable_added(self):
@@ -69,7 +76,8 @@ class BatchOverlay:
         return self.base.source_owners(source_key) | self.added.source_owners(source_key)
 
     def source_current(self, source_key):
-        return self.added.source_current(source_key) or self.base.source_current(source_key)
+        return (self.seen_again.get(source_key) or self.added.source_current(source_key)
+                or self.base.source_current(source_key))
 
     def fallback_key_sources(self, fallback_key):
         return self.base.fallback_key_sources(fallback_key) + self.added.fallback_key_sources(fallback_key)

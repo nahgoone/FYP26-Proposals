@@ -89,8 +89,11 @@ def build_record(incoming, result, policy, drift_flags=None):
     if rule == "R5":
         winner = result["boxes"]["PASSES"][0]
         rec["selected_poi_id"] = winner
-        # Any listing of the matched place counts, not only the one that passed.
-        if any(b["same_provider_other_id"] for b in result["entries"][winner]["bundles"]):
+        # Any listing of the matched place counts, not only the one that passed,
+        # and also one that was emptied by the end-of-project clear.
+        place = result["entries"][winner]
+        if (any(b["same_provider_other_id"] for b in place["bundles"])
+                or incoming["provider_id"] in place.get("emptied_providers", ())):
             flags.add("SAME_PROVIDER_DUPLICATE_LISTING")      # Part A 8.1
     rec["flags"] = sorted(flags)
     return rec

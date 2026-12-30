@@ -6,16 +6,23 @@ them from the poi_match_index table on a caller-owned connection, and writes
 the index rows that ingestion takes from the plan. It never commits.
 
 Each poi_match_index row belongs to one stored observation and holds the
-cleaned keys and the cleaned copy ("bundle") of its listing's newest version
-at that time. A listing's *current* bundle is the row with the highest
-version (the newest row on a tie). Results come back in the order each
+cleaned keys and the cleaned copy ("bundle") of its listing's current details
+at that time. "Current" means the newest observed_at, not the batch loaded
+last: the resolver works that out before the row is written (lookups.py,
+ReturningListing). So the listing's *current* row here is the one with the
+highest version, the newest row on a tie. Results come back in the order each
 listing was first stored, which is the order the in-memory index uses, so the
 matching makes the same decisions with either.
 
-Searches first narrow the rows with the indexed key columns, then check the
-listing's current bundle with the same test the in-memory index uses
-(src.resolution.staged.lookups), because an older version may share a key
-that the current one no longer has.
+The end-of-project clear empties the keys and the bundle ('{}') of Google and
+Yelp rows and keeps the row, its IDs and its version. Such a listing is left
+out of every search. When it comes back, its ID is still recognised and its
+new details become the next version.
+
+Searches first pick the listings with the indexed key columns, then read only
+those listings' current rows, and check each bundle with the same test the
+in-memory index uses (src.resolution.staged.lookups), because an older
+version may share a key that the current one no longer has.
 
 Trusted other names and verified-different pairs (Match Guide Part A 9.1 and
 9.4) have no table yet: no provider sends them. Those lookups return nothing.
@@ -29,28 +36,38 @@ import sqlite3
 
 from src.db.repository import json_text
 from src.resolution.staged.cleaning import haversine_m
-from src.resolution.staged.lookups import (same_house_and_street, same_name, same_phone,
-                                           same_postcode, same_website)
+from src.resolution.staged.lookups import (emptied_bundle, same_house_and_street, same_name,
+                                           same_phone, same_postcode, same_website)
 
 EARTH_RADIUS_M = 6_371_008.8
 
-# The listings, in first-stored order, each with its current row's bundle and place.
-_CURRENT = """
-WITH firsts AS (
-    SELECT provider_id, provider_record_id, MIN(rowid) AS first_row
-    FROM poi_match_index GROUP BY provider_id, provider_record_id
-), ranked AS (
-    SELECT m.provider_id, m.provider_record_id, m.bundle_json,
-           ROW_NUMBER() OVER (PARTITION BY m.provider_id, m.provider_record_id
-                              ORDER BY m.version DESC, m.rowid DESC) AS pick
-    FROM poi_match_index m
-)
-SELECT s.poi_id, r.bundle_json, r.provider_id, r.provider_record_id
-FROM ranked r
-JOIN firsts f USING (provider_id, provider_record_id)
-JOIN poi_sources s USING (provider_id, provider_record_id)
-WHERE r.pick = 1 AND s.poi_id IS NOT NULL {where}
-ORDER BY f.first_row
+EMPTIED = "{}"      # the bundle of a listing that the end-of-project clear emptied
+
+# One listing's current row, and the row it was first stored in. Both use the
+# index idx_match_source, so the cost does not grow with the other listings.
+_CURRENT_ROW = """(SELECT rowid FROM poi_match_index
+    WHERE provider_id = {listing}.provider_id AND provider_record_id = {listing}.provider_record_id
+    ORDER BY version DESC, rowid DESC LIMIT 1)"""
+_FIRST_ROW = """(SELECT MIN(rowid) FROM poi_match_index
+    WHERE provider_id = picked.provider_id AND provider_record_id = picked.provider_record_id)"""
+
+# The picked listings, in first-stored order, each with its current row's bundle and place.
+_CURRENT = f"""
+WITH picked AS (SELECT DISTINCT provider_id, provider_record_id FROM ({{sources}}))
+SELECT s.poi_id, m.bundle_json, picked.provider_id, picked.provider_record_id
+FROM picked
+JOIN poi_sources s ON s.provider_id = picked.provider_id
+                  AND s.provider_record_id = picked.provider_record_id
+JOIN poi_match_index m ON m.rowid = {_CURRENT_ROW.format(listing="picked")}
+WHERE s.poi_id IS NOT NULL AND m.bundle_json <> ?
+ORDER BY {_FIRST_ROW}
+"""
+
+# The providers of a place's listings that were emptied.
+_EMPTIED_PROVIDERS = f"""
+SELECT DISTINCT s.provider_id FROM poi_sources s
+JOIN poi_match_index m ON m.rowid = {_CURRENT_ROW.format(listing="s")}
+WHERE s.poi_id = ? AND m.bundle_json = ?
 """
 
 
@@ -58,6 +75,7 @@ def _bundle(text: str, provider_id: str, provider_record_id: str) -> dict:
     """The stored bundle, with the two values JSON cannot keep as tuples."""
     bundle = json.loads(text)
     bundle["source_key"] = (provider_id, provider_record_id)
+    bundle.setdefault("seen_at", bundle["observed_at"])      # rows written before seen_at existed
     if bundle.get("point") is not None:
         bundle["point"] = tuple(bundle["point"])
     return bundle
@@ -68,13 +86,11 @@ class MatchIndex:
         self.connection = connection
 
     # ---- reading ---------------------------------------------------------------
-    def _current(self, sources_sql: str = "", params: tuple = ()) -> list[tuple[str, dict]]:
+    def _current(self, sources_sql: str, params: tuple) -> list[tuple[str, dict]]:
         """(poi_id, current bundle) of the listings picked by `sources_sql`,
-        a SELECT of (provider_id, provider_record_id) pairs; all listings if empty."""
-        where = ""
-        if sources_sql:
-            where = f"AND (r.provider_id, r.provider_record_id) IN ({sources_sql})"
-        rows = self.connection.execute(_CURRENT.format(where=where), params)
+        a SELECT of (provider_id, provider_record_id) pairs."""
+        rows = self.connection.execute(_CURRENT.format(sources=sources_sql),
+                                       (*params, EMPTIED))
         return [(row[0], _bundle(row[1], row[2], row[3])) for row in rows]
 
     def _matching(self, condition: str, params: tuple, test) -> list[tuple[str, dict]]:
@@ -89,9 +105,14 @@ class MatchIndex:
 
     def source_current(self, source_key) -> dict | None:
         row = self.connection.execute(
-            "SELECT bundle_json FROM poi_match_index WHERE provider_id = ? AND provider_record_id = ? "
+            "SELECT bundle_json, version FROM poi_match_index "
+            "WHERE provider_id = ? AND provider_record_id = ? "
             "ORDER BY version DESC, rowid DESC LIMIT 1", tuple(source_key)).fetchone()
-        return _bundle(row[0], *source_key) if row is not None else None
+        if row is None:
+            return None
+        if row[0] == EMPTIED:
+            return emptied_bundle(tuple(source_key), row[1])
+        return _bundle(row[0], *source_key)
 
     def fallback_key_sources(self, fallback_key) -> list:
         rows = self.connection.execute(
@@ -137,8 +158,9 @@ class MatchIndex:
             (poi_id,)).fetchone()
         if row is None:
             return None
+        emptied = {r[0] for r in self.connection.execute(_EMPTIED_PROVIDERS, (poi_id, EMPTIED))}
         return {"poi_id": row[0], "status": row[2], "domains": {row[1]},
-                "possible_duplicate_of": row[3]}
+                "possible_duplicate_of": row[3], "emptied_providers": emptied}
 
     def places_by_alias(self, exact_key, token_key) -> list:
         return []

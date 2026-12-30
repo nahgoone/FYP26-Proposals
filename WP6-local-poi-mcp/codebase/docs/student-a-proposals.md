@@ -119,6 +119,11 @@ because Part A 11.2 and the design plan link the decision to the place.
   functions, so the database and the in-memory index give the same answers.
   Trusted other names and verified-different pairs have no table yet (no
   provider sends them), so those lookups return nothing.
+- **Update (commit 7), `db/match_index.py` only:** faster lookups (saving 100
+  records with 700 stored: 23 seconds before, 0.3 after, on one computer); the
+  newest `observed_at` counts, not the batch loaded last; and listings emptied
+  by the end-of-project clear are skipped. No table, column or index changed.
+  The copy in `bundle_json` has one new value, `seen_at`.
 
 ## Schema version 2 and its upgrade
 
